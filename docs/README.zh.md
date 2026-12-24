@@ -1,0 +1,74 @@
+# dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
+
+**0.6.0 是滑杆的单运动源版本：** 同一个动画数值同时决定拖柄中心与填充揭示边界，并保留 0.5 的整界面动效与 host 侧目标梳理。 它保留 0.4.1 的性能约束：60 颗动画星点仍只在 Persistent、Max、Ultra 真正显示星场时挂载，普通选择器不承担任何星点动画；也保留 0.3.2 的静止外观：内嵌 Inter 排版、实测几何和紫罗兰渐变。现在动效围绕实际变化的数值展开：档位标题按方向滚动接力，填充与拖柄即使拖动也持续追随，蓝到紫的渐变通过注册的颜色通道真实插值，标题和副标题错峰交接。打开时从真实触发锚点淡入并上浮 560 ms；退场以加速曲线收回 260 ms。Host 会在插件创建或编辑 Goal 前，用当前会话模型把原始要求分析成四段结构目标（目标 / 明确约束 / 验收标准 / 待确认），失败时才回退本地确定性解析；原生 `create_goal` / `update_goal` 仍只能靠提示指引约束。这会增加一次同路由辅助模型调用，边界与费用说明见[目标梳理（Host）](#目标梳理host)。
+
+**0.6.0 把填充的移动边界和拖柄绑定到同一个驱动值。** 在轨道上注册 `@property --pw-progress`（继承、初值 0），由真实强度比例只写一次。拖柄中心为 `calc(26px + (100% - 52px) * progress)`，填充 `clip-path` 的右侧揭示边界为 `calc((1 - progress) * (100% - 52px) + 26px)`。只有轨道自己过渡这个归一化数值：通常 460 ms cubic-bezier(.16,1,.3,1)，拖动时 250 ms cubic-bezier(.22,.8,.28,1)。填充的 `clip-path` 与拖柄的 `left` 已不再各自过渡，所以中途改档或反向时边界不会先于拖柄到达。填充仍是固定尺寸的完整圆角药丸，向第一档返回时仍以 160 ms 淡出，Persistent 仍覆盖为完整裁剪与透明度 1。受控 Chromium 实测：揭示边界与拖柄中心的最大几何差在普通滑行是 0.01493 px、拖动重定向 0.014742 px、实时中途反向 0.015567 px、从最右回第一档 0.012898 px，都远小于一像素。见[共享驱动实测图](motion-shared-progress-0.6.0.png)；[0.5.2 左端点截图](endpoint-fix-0.5.2.png)、[旧回程时序](endpoint-return-0.5.2.png)与[0.5.1 截图](endpoint-fix-0.5.1.png)保留为历史记录。
+![官方动画与 DSH 实际组件对照](compare-official-vs-dsh.png)
+
+*上：OpenAI Persistent 选择器示例的动画帧。下：DSH 插件用真实组件、在浅色主题下渲染出的结果。示例里的 GPT-6.3 Astra 是对照用固定模型名；实时 DSH 卡面显示的是会话真实的模型名。*
+
+## 卡片本身
+
+- **折叠入口** — 输入区模型位置的胶囊芯片：闪电标记、当前 DSH 模型、当前推理强度或紫色 Persistent、下拉箭头。点击后在胶囊上方以官方弹入动效展开卡片。它嵌在 DSH 输入区的圆角容器里，不是独立的圆形按钮或圆形浮窗。
+- **折叠入口** — 输入区模型位置的胶囊芯片：闪电标记、当前 DSH 模型、当前推理强度或紫色 Persistent、下拉箭头。点击后以实测的真实触发点为原点，在胶囊上方柔和上浮展开卡片。
+- **∞ 悬停与激活** — 悬停 ∞ 时上方出现深色 Persistent 提示。点击后标题变紫，轨道变成整条紫罗兰渐变并出现双向流动的星点，∞ 变成主题对应的激活面（紫描边、紫字形；浅色面为白，深色面为炭黑），拖柄融入轨道。
+- **启动提示** — 激活后副标题暂时变成“Consumes usage limits faster”，约 2 秒后恢复“模型名 ›”，卡片仍是 Persistent。提示期间和之后轨道、闪电与复位仍可用；调档（包括点击当前刻点或复位）会先退出 Persistent，再提交选择，因此不会困在固定档位。继续留在 Persistent 时，兼容模型切换会保留当前 effort。
+- **主题** — 浅色按官方浅色动画；深色按本项目提供的 Max / Ultra 深色参考配色（炭黑面、紫色发光强调与星流）。
+- **精简动效** — 自动模式始终播放星流与转场；只有在「设置 → Codex 模式」中显式选择「精简」才会停止，不再跟随宿主操作系统的减少动态效果偏好。选择器没有添加任何音效；设置页里旧的滑杆音效开关已移除。
+- **DSH 圆角几何** — DSH 0.3 主题对所有元素统一施加 superellipse 圆角变形。插件在根元素、卡片及所有后代上显式恢复 corner-shape:round，因此 ∞ 按钮保持正圆而不是圆角方形，刻点、拖柄和胶囊轨道也保持原本的几何形状。
+
+对照图里固定使用官方录屏同样的五档以验证像素与动效。DSH 实时运行时会使用当前模型真实的 reasoning choices，标题、刻点数量、填充比例等都会按真实档位派生；Max、Ultra 保留各自更强的视觉档位。卡片是嵌入 DSH 模型位置的适配，不是照搬 Codex 整个网页外壳。
+
+## 从 0.5.1 到 0.6.0 的整界面动效
+
+排版、静止几何、配色和星流仍是 0.3.2 的像素收尾；星场仍按需挂载。0.5.1 把 0.4 的过渡从打开/关闭和激活扩展到整张选择器；0.5.2 保留这些节奏，把端点揭示改为固定尺寸药丸上的裁剪加淡出；0.6.0 再把移动中的拖柄与填充边界统一到一个注册数值上。打开/关闭规则没有变化，旧相位图仍可参考；当前位置行为见[共享驱动实测图](motion-shared-progress-0.6.0.png)，[打开与关闭](motion-open-close-0.5.0.png)与[强度切换接力](motion-strength-handoff-0.5.0.png)是较早的采样。
+
+- **打开和关闭都锚定真实触发点。** 卡片在 560 ms 内用 cubic-bezier(.2,.82,.25,1) 从 translate3d(0,13px,0) scale(.93) 淡入并上浮到静止；原点由被点击芯片的中心测得，卡片在上方或下方都从打开它的控件生长。实测 0/120/240/400/560 ms 时透明度为 0/.692/.912/.987/1，位移为 13/4.01/1.15/.167/0 px。退场沿用同一锚点，用更快的 260 ms cubic-bezier(.4,0,.2,1) 收至透明度 0、translateY(5px)、scale(.965)；0/60/120/180/260 ms 的透明度实测为 1/.807/.278/.066/0。React 解除挂载的 260 ms 与 CSS 退场对齐。
+- **调档时动的是真实强度值，不是只换最终文字。** 每个真实档位都留在同一中心，组成一条紧凑的竖向刻度盘。Extra High → High 时，旧标签以 cubic-bezier(.4,0,1,1) 在 130 ms 内快速清理；新标签延迟 45 ms 后于 240 ms 内淡入；两者相距 22 px，在 480 ms 内用 cubic-bezier(.16,1,.3,1) 朝中心聚合。新/旧透明度在 0/75/110/150/300 ms 实测为 0/1、.137/.589、.454/.236、.733/0、1/0。方向自动反转，途中反向从当前值重定向，活动标题色与刻点也参与同一次状态过渡。蓝色填充边界和白色拖柄现在共用**一个**运动源：轨道把真实 effort 归一到注册属性 `--pw-progress`，CSS 由它推导拖柄的 `left: calc(26px + (100% - 52px) * progress)`，并用 `calc((1 - progress) * (100% - 52px) + 26px)` 作为填充 `clip-path` 的右侧揭示边界。五档夹具 Extra High → High 在 0/35/75/110/150/200/300/460 ms 的归一化值依次为 .75 → .64981 → .580545 → .547048 → .525557 → .511654 → .501815 → .5；拖柄中心实测 272.75 → 239.79 → 217.00 → 205.98 → 198.91 → 194.33 → 191.09 → 190.5 px，揭示边界在每个采样点与它的误差都不超过 .01493 px。填充盒始终保持 381 px，揭示本身不再单独做过渡。由最右返回第一档时，填充另以 160 ms 淡出；+35/+75/+110/+150/+200 ms 的 alpha 为 .662/.231/.065/.002/0，第一档为 0，因此连小圆帽也不会从拖柄旁露出。
+- **拖动全程保持连贯。** 旧的瞬移规则已移除。拖动时轨道用更短的 250 ms cubic-bezier(.22,.8,.28,1) 曲线重定向同一个 `--pw-progress`，所以拖柄中心与填充边界不会再各自移动；颜色通道用 320 ms。75% → 25% 拖动夹具在 0/25/50/75/100/125/150/175/200/250 ms 的拖柄中心实测为 272.75 → 215.109 → 170.547 → 143.563 → 128.281 → 119.438 → 114.188 → 111.078 → 109.328 → 108.25 px；边界与拖柄中心的最大几何差为 .014742 px，填充盒始终 381 px。另一段实时动画从 .75 向 .25 移动并在 ≥85 ms 时反向目标回 .75，记录 104 帧，progress 最小 .392572、最大 .75，最大几何差 .015567 px。中途改靶与反向都从当前插值继续。悬停时拖柄微微抬起；松手、键盘、Home/End 与复位仍提交真实的 DSH 选择。
+- **渐变本身会插值。** 用注册的 `@property` 颜色通道描述填充的三个色标；普通蓝、Max 蓝和 Ultra 紫分别写进这些通道，因此 CSS 过渡的是颜色，不是硬切 background-image。五档浅色夹具从 Extra High → Max 的中途 RGB 为 (2,109,213) / (17,110,215) / (38,105,215)，最终为 (5,116,232) / (51,121,237) / (115,105,236)。在较早的 0.5.0 真实 DSH 深色选择器中，High → Max 记录到 13 条真实 CSS transition：width 460 ms、三个颜色通道各 420 ms、刻点颜色 320 ms、left 460 ms、旧标题透明度 130 ms、新标题透明度 240 ms 且延迟 45 ms。中间采样时新/旧标题 alpha 为 .403/.297，填充渐变已是中间蓝紫混色。0.6.0 保留这些颜色通道过渡；填充的揭示裁剪改为由单一 progress 值推导，不再自己过渡 clip-path。
+- **每一种交接都有顺序。** 标题与副标题采用旧层快速退场、新层略延迟后柔和入场；Persistent 的普通/Persistent 标题双层，以及模型名/警告副标题也采用同样的节奏。Persistent 激活仍让轨道宽度、行间距和精度滑行 460 ms，淡入紫色叠层并旋转/重着色 ∞；星层仍只在真正展示它的档位挂载。警告提示结束时模型名折返，卡面其他区域不跟着移动。芯片的新标签柔和入场，展开箭头旋转，控件按下时微缩、悬停时柔和回应，复位字形朝操作方向转动，错误提示轻轻落定；进入/退出模型列表用方向相反、10–14 px 的 380 ms 内容滑入。所有动效都不阻塞输入，也不等待动画结束才提交选择。
+- **无障碍、精简与性能仍被显式保留。** 只有当前档位之外的强度标签都 aria-hidden；标题只暴露一个标签，滑块的可访问值仍来自真实 effort 数据；警告显示期间模型按钮才退出 Tab 顺序。在「设置 → Codex 模式」显式选择「精简」会移除所有动画与过渡，不依赖宿主系统媒体偏好。普通 Extra High 仍有 0 个星点和 0 个暂停星点动画；只有 Max、Ultra 和 Persistent 挂载 60 颗漂移星点。标题刻度盘只是少量文本 span，并非动画合成层。小型单行 SVG 控件可以按需加入过渡。
+
+## 接入真实 DSH 行为
+
+- **∞ 不是装饰。** 点击会调用现有同源 persistent-mode API，作用于当前会话。没有 Goal 时开启会进入 awaiting；下一条真实人类消息先落盘为 pending，再在 session append 完成后创建原生 DSH Goal。已有 active/paused/blocked Goal 会被接管，active/disarmed 异步恢复。
+- **推理强度如实显示，也随时能改。** 普通调档都通过当前会话的 directory 选择。Persistent 开启时，兼容模型切换会显式带上当前 effort；不支持该档位的模型行禁用并说明原因。要换档时，拖动、点击、键盘、复位或闪电会先调用同一个 persistent-mode toggle，等它确实关闭，再用 directory.select 提交新档位；toggle 失败则不调档并显示错误。关闭 Persistent 后，普通换模型仍用目标模型的默认 effort。
+- **不会偷偷换模型。** 插件绝不把会话替换成示例里的另一个 provider 或模型。实时账号显示真实模型，模型调用仍由 DSH 按其正常权限和计费控制执行。
+- **长期运行引擎保持原样。** DSH 原生 Goal 轮次负责目标与 update_goal。插件负责期限（默认 24h，0.25–168）、轮次预算（默认 512，round-limit 自动 +512）、零模型 token 的持久化 Resting 及 OR 唤醒条件、/persistent 命令、persistent_rest / persistent_status 工具，以及 composer 上方的 dock（awaiting/running/resting/paused/stalled/blocked、暂停/继续/立即唤醒/退出、实时倒计时）。awaiting 路径避免重入并幂等重试。文件条件支持 exists、changed、contains、matches，故意不提供 shell watch。
+- **dock 与设置页继续可用。** 设置 → Codex 模式保留单次时限、轮次预算、文件轮询默认值和选择器动效设置；旧的“启用 Faster–Smarter 滑杆”与“滑杆音效”开关已删除，因为它们不再描述也不再控制当前卡片。
+
+## 目标梳理（Host）
+
+- **先分析，再创建 Goal。** 自动 awaiting 路径、`/persistent <要求>` 与 `enableFor({ objective })` 会在 `ctx.goals.create` 或 `ctx.goals.edit` 前调用 `clarifyGoalObjective(agent, request)`。它让模型返回结构化分析（目标、约束、1–4 条可观察验收标准、真实待确认问题），再渲染为四段目标。原始聊天只是分析输入；问候、许可式包装、进度寒暄和旁枝细节不带入目标。显式约束与用户授权的选择必须保留，不得编造范围，真实歧义留在「待确认」。
+- **只用当前会话路由，并会计入正常用量。** 这一次辅助请求通过 DSH 的 `ctx.llm.prepareCall`，使用 `agent.model.current()` 返回的 provider/model；沿用正常 DSH 控制与渠道用量，`maxTokens: 900`，取当前模型第一个支持的 reasoning effort（通常最低），不是会话标题调用，并有独立的 20 秒 AbortController。不新增其他 provider、模型、凭据或网络客户端。模型路由不可用、限流、超时、流错误或输出无效时回退到下面的离线解析。
+- **校验、缓存与迟到保护。** 仅接受含非空目标及验收标准的结构化 JSON；列表修剪、去重并限长，不合格输出带警告回退。模型结果按 session/source 缓存，Goal 存储暂时失败只重试创建，不再多调一次模型。分析返回后重新确认 disposed、记录与 pending 文本、agent 身份及是否出现新 Goal；分析期间禁用或重置不会产生迟到的 Goal。Pending 始终保存原始要求，旧 state.json 记录恢复时也会分析。
+- **原生 create_goal / update_goal 的边界。** DSH 注册的 `create_goal`、`get_goal`、`update_goal` 参数被冻结，插件不能替换或改写其输入。常驻 `persistent-mode:policy` 的 `<goal_definition>` 指引要求模型在原生调用前同样分析：不要把整段原话或问候语写入目标，改用四段结构，保留真正歧义，不发明范围；持久模式下复用已有 Goal。它仍只是提示约束，不是对原生工具参数的硬拦截。
+- **离线回退与生效边界。** 没有 `ctx.llm`、没有可用模型路由、超时或模型失败时，使用同步本地 `clarifyGoalRequest()`；这是词法启发式，并在「原始请求（范围与意图以此为准）」保留规范化全文，不宣称为语义理解。模型编写的四段结构目标原样通过，不再二次改写。未修改 DSH checkout/asar；旧 Goal 不追溯改写。运行中 host 本轮没有重载，因此新的 Host 行为要在重载/重启链接的 index.js 后才生效。离线测试以 fake LLM 验证真实插件服务，不调用生产 provider。
+
+## 架构、设置和文件
+
+- **Client** — client.js 是单个经典浏览器模块，通过 window.__ModuleLoader__.load 加载。活跃的 PowerModelCard 在 conversation.input.model 注册唯一一个 priority −1、id 为 codex-power-model 的槽位项，通过 ctx.modelDirectories.directoryFor(sessionId) 读取当前会话，并提交与 DSH 相同的 provider、model、reasoningEffort 选择。旧 options 槽位的滑杆注册未使用。
+- **其它槽位** — conversation.input.dock（id persistent-mode，order 20）和 settings.section（id codex-mode，order 45）。
+- **Host** — `index.js` 包含目标语义分析：PersistentModeService 注册命令、工具、策略提示、同源 HTTP API 与计时器，并在插件创建/编辑 Goal 前调用 `clarifyGoalObjective()`；失败时回退 `clarifyGoalRequest()`。会话记录和偏好保存为 DSH_HOME/persistent-mode/state.json（version 1，原子写）。HTTP 端点仍是 /persistent-mode/api/status?sessionId=、/toggle、/action、GET|POST /settings（写请求要求 x-persistent-mode 头）。
+- **构建来源** — 交付目录包含成品 client.js；本轮本地重建源在同级 _tmp_persistent_preview 目录，不随包发布。桌面 profile 使用链接安装，最终安装指向本目录。
+- **素材** — 官方演示动画保存在 docs/official-persistent-mode.mp4，拆帧在 docs/official-frames；插件渲染图与真实运行截图也在 docs。
+
+## 验证
+
+- `node --check index.js` 与 `node --check client.js` 通过最终 0.6.0 构建。Client 由组件、基础 CSS 与 pw_motion CSS 重建；Host 包含上述目标梳理。
+- `node smoke.host.mjs`：**HOST SMOKE OK（27 组）**，覆盖延迟 Goal 创建、pending 持久幂等重试、auto-continue 恢复、Resting 唤醒、期限、HTTP 与状态保留，以及新增 7 组同路由语义分析集成测试：真实插件服务配合 fake LLM，验证同会话路由/低 effort、生成目标不含原始对话、暂时创建失败只分析一次、显式创建/编辑、结构化幂等、无效输出/流错误/超时 abort 回退、分析期间禁用不会产生幽灵 Goal。不调用生产 provider。
+- `node smoke.goal.mjs`：**GOAL SMOKE OK（12 组）**，覆盖旧有的空输入、客套包装、约束、歧义与幂等，以及 3 组新增的结构化模型输出解析、缺项/超长拒绝、列表归一化、待确认保留和渲染。只读本地，不发起模型或网络调用。
+- `node smoke.client.mjs`：**CLIENT SMOKE OK** — 仍覆盖官方单槽注册、主题 CSS 标记、悬停/激活语义、五档与键盘/复位、真实 toggle、提示到期、兼容模型切换、拖动先退出、指针/键盘提交、portal/dock/清理、设置页和「精简」回归。0.5.1 新增实测触发原点变量（夹具中为 `256px`、`230px`）、首次打开与前进/后退 `data-nav`、各方向已挂载的档位标签、错峰入场/退场时长、已注册渐变通道、拖动 250 ms 重定向和副标题/Persistent 节奏断言。两档端点夹具固定最终几何与状态：左端拖柄完整落在圆角轨道内，填充盒仍为全宽但裁剪到正常圆角帽且透明度为 0；右端镜像为完整揭示。指针在最左/最右端按下和拖动命中预期档位，pointer-cancel 恢复原选择。新增断言也固定 clip 揭示、第一档透明与 Persistent 覆盖为完整裁剪和透明度 1。性能钉住不变：普通 Extra High 必须 0 星点，CSS 不得含 `animation-play-state`，离开 Persistent 必须移除全部星点。0.6.0 的断言还要求注册的数值 `--pw-progress`、轨道上唯一的行内驱动、CSS 推导的拖柄位置与裁剪表达式、拖柄 `left` 与填充 `clip-path` 都没有直接过渡、固定宽度的填充、Persistent 的完整填充覆盖以及拖动时长为 250 ms。
+- 最终 0.6.0 构建在受控 Chromium 中暂停真实 CSS 动画/过渡，读取几何与时序。打开/关闭、标题与颜色通道的较早实测仍适用于未改动的规则；最后这轮共享驱动验证实际覆盖普通滑行、拖动、实时中途反向、回第一档、深色、Persistent 与「精简」。普通、拖动与反向的最大 |拖柄中心 − 填充揭示边界| 几何差为 0.01493、0.014742、0.015567 px；回程为 0.012898 px。相关夹具都只有轨道上的一个 `--pw-progress` 过渡，没有拖柄 `left` 或填充 `clip-path` 的直接过渡，填充盒保持 381 px。深色 Extra High 几何一致且为 0 星点；Persistent 保留 440 px 宽行、60 颗星与完整紫色填充；「精简」立即变化且两侧对齐、没有过渡。[共享驱动实测图](motion-shared-progress-0.6.0.png)是交付 CSS 在作者时间的采样。较早的真实 DSH 渲染器记录确认同类过渡与颜色通道在深色界面生效；最终这轮是安装链接 bundle 上的受控浏览器证据，不是新的实机录屏。
+- 无头 Chromium 也渲染 Extra High、刚激活提示态、提示结束回归模型名的稳定态、模型兼容列表和明暗主题。代表静止截图：[Extra High](dsh-extra-high-light.png)、[Persistent 提示](dsh-persistent-notice-light.png)、[提示结束后](dsh-persistent-settled-light.png)、[模型兼容列表](dsh-persistent-models-light.png)、[深色](dsh-persistent-dark.png)。
+- **0.5.1 的真实 DSH 实机验收（Chromium 152 / Electron 44；不含最终的裁剪实现）。** F5 获取了重建的链接客户端；运行中的 `dsh-persistent-mode-style` 节点为 142196 字符，含 rise/recede 关键帧、非对称淡入、注册的 `@property` 颜色通道、新标签延迟透明度及 250 ms 拖动重定向，旧的瞬移规则已不存在。关闭卡片时 0 星点、1 个芯片，只有 3 个无关 Host 动画。隐藏 DevTools 后真实点击打开普通 High 深色卡，0 星点；首个绘制采样 60 ms 时仍为 currentTime 0、透明度 0；下一独立样本 160 ms 时 alpha 已 .296 且仍在上浮；整条轨迹包含 30 个透明度在 0 和 1 之间的中间帧，到 currentTime 560 ms 以恒等变换稳定。这说明更长的 0.5 淡入在已加载桌面端仍真实可见，没有被首帧停顿吞掉。另一次同卡片的 DOM-only 时机探针中，High → Max 中途测得新/旧标题 alpha .403/.297、渐变已是中间混色；随后恢复了原始 class、样式与属性。最终实机状态：标题 High（alpha 1）、三颗 on 刻点、0 星点、standard 档、0 条运行中 transition，Escape 后恢复普通折叠芯片。未发送消息，未改变模型、effort 或 Persistent 偏好。[裁出的实机卡片](dsh-live-0.5.0.png)来自恢复后的状态。 这份实机记录属于 0.5.1；最终 0.5.2 的桌面源码复核被用户操作打断，未将其声称为实机证据。
+- 历史 0.4.0 重建后的真实 DSH 验收：Ctrl+R 硬刷新链接安装的桌面 bundle，再用后台 CUA 输入从模型位置打开实际深色卡。卡面显示 High、deepseek-flash、复位/闪电控件与普通的蓝色三刻点轨道，符合最终静止外观；Escape 后重新读取无障碍树，确认模型按钮已收起。[裁出的实机卡片](dsh-live-0.4.0.png)只含卡片本身。未发送消息，未修改模型、推理设置或 Persistent 状态。这项验收证明刷新加载与静止界面；上面的过程时序来自本地受控浏览器对实际组件/CSS 的采样，不是在 DSH 内录制的视频。
+- 0.3.2 那一轮曾在 Ctrl+R 后验证实际激活的深色 Persistent 卡、正圆 ∞、紫罗兰渐变与星流，作为前一版的独立历史证据保留。
+- 所有截图、对照与测试均本地运行。客户端不发模型请求；Host 的新目标梳理会经 DSH 当前会话路由增加一次辅助模型调用，受渠道用量和限流控制，不新增凭据，失败则回退本地确定性解析。离线测试只使用 fake LLM，不联网。
+
+## 安装与边界
+
+本目录已用 plugin_manager 链接安装并启用。只改客户端时，重建成品后 F5/Ctrl+R 即可；0.5.1 客户端已经这样实机验证，源码就是链接目录本身。0.6.0 共享驱动客户端也已安装到这个链接并通过受控浏览器验证，但这轮没有重新做桌面 DevTools 实机复核。Host 修改通常需要重启 DSH 或重载 Host。目标梳理的代码和测试已写入链接目录并通过，但本轮没有重启正在运行的 Host，因此新的 Host 梳理逻辑要在那次重载后生效。桌面 host 对匿名根请求返回 401、对未认证的交付物探测返回 404，所以过程证据来自受控 Chromium 运行交付组件/CSS，加上本机 DevTools 轨迹，不来自 HTTP 下载。smoke 使用 DSH runtime 的 Node：DSH_HOME/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe。
+
+保真边界：几何、排版、浅色可见配色仍是 0.3.2 对提供参考帧的收尾；内嵌 Inter 400/500/600 的标题为 27px/30px 字重 500，副标题 24px/24px 字重 400；深色仍是以参考图为锚的主题适配。OpenAI 的 Astra mock 只是夹具，真实 DSH 用会话当前模型。Inter 按 SIL OFL 内嵌，见 docs/INTER-LICENSE.txt。0.4.0/0.4.1 的相位图及旧计时段落作为历史证据保留；0.5.1、0.5.2 与 0.6.0 有意把过渡加长并分段，超出最初对官方帧的抽样。官方录屏是 25 fps，并带录制残影；真实 DSH 窗口有自身的可变帧节奏。当前数字来自这个交付实现，不宣称每个中间瞬间与参考或 Apple 的专有动效曲线逐位相同。
