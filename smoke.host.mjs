@@ -10,7 +10,9 @@ const workdir = join(temp, 'work')
 mkdirSync(workdir, { recursive: true })
 process.env.DSH_HOME = join(temp, 'home')
 
-const { PersistentModeService, clarifyGoalRequest, isClarifiedGoalObjective, renderClarifiedGoal } = await import('./index.js')
+const { PersistentModeService, isClarifiedGoalObjective, renderClarifiedGoal } = await import('./index.js')
+const DEFAULT_ANALYSIS = { ready: true, target: '按用户要求完成明确任务', constraints: [], acceptance: [], pending: [] }
+const DEFAULT_GOAL = renderClarifiedGoal(DEFAULT_ANALYSIS)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 async function until(check, label, timeout = 1500) {
@@ -135,12 +137,55 @@ const webRegistrations = []
 const logs = []
 const goals = new FakeGoals(events)
 function addAgent(id) {
-  const agent = { id, status: 'running', cancelCalls: [], session: { header: { cwd: workdir } },
+  const agent = { id, status: 'running', cancelCalls: [],
+    model: { current: () => ({ provider: 'test-provider', model: 'test-model', reasoningEffort: 'high' }) },
+    session: { header: { cwd: workdir }, deriveMessages: () => [] },
     cancel(cause, options) { this.cancelCalls.push({ cause, options }) } }
   agents.set(id, agent)
   return agent
 }
+// ---- semantic analysis through the current session route -------------------
+// The fake LLM below records the exact route and request. It never touches the
+// network. It mimics the prepared-call contract: options must spread config.
+const llmCalls = []
+const llmPlans = []
+const fakeModelInfo = { reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] } }
+const fakeLlm = {
+  async prepareCall(config, signal, configure) {
+    const controls = configure ? configure({ maxTokens: config.maxTokens }, fakeModelInfo) : { maxTokens: config.maxTokens }
+    const resolved = { ...config, ...controls, provider: config.provider, model: config.model }
+    return {
+      config: Object.freeze(resolved),
+      stream(options) {
+        for (const key of ['provider', 'model', 'maxTokens', 'reasoningEffort']) {
+          if (options[key] !== resolved[key]) throw new Error('INVALID_PREPARED_CALL ' + key)
+        }
+        assert.equal(options.purpose, undefined, 'does not impersonate a session-title call')
+        llmCalls.push({ config: resolved, options })
+        const plan = llmPlans.shift()
+        if (plan) return plan(options.signal)
+        const fallback = DEFAULT_ANALYSIS
+        return (async function* () {
+          yield { type: 'text-delta', index: 0, text: JSON.stringify(fallback) }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        })()
+      },
+    }
+  },
+}
+function queueText(text) {
+  llmPlans.push(async function* () {
+    yield { type: 'text-delta', index: 0, text }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  })
+}
+function addRouteAgent(id) {
+  const next = addAgent(id)
+  next.model = { current: () => ({ provider: 'same-provider', model: 'same-model', reasoningEffort: 'high' }) }
+  return next
+}
 const ctx = {
+  llm: fakeLlm,
   logger: { warn: (...parts) => logs.push(parts.join(' ')) },
   on(name, fn) { events.on(name, fn); return () => events.off(name, fn) },
   effect(fn) { return fn() },
@@ -168,9 +213,11 @@ assert.match(promptDef.text({ agent: { id: 'no-session' } }), /create_goal/)
 const guidance = promptDef.text({ agent: { id: 'no-session' } })
 assert.equal(guidance, promptDef.text({ agent: { id: 'no-session' } }), 'guidance is deterministic')
 assert.doesNotMatch(guidance, /<persistent_mode>/, 'inactive session gets guidance only')
-for (const part of ['update_goal action=edit', 'get_goal is read-only', 'Do not paste or lightly reword', '目标', '明确约束', '验收标准', '待确认', 'Do not append or paste the raw request', 'through the session model', 'Never invent scope', 'Do not call create_goal then']) {
+for (const part of ['For create_goal or update_goal action=edit', "human's full request and relevant recent conversation", 'one concise, self-contained, verifiable objective', 'Keep real constraints', 'unresolved choices', 'omit chat filler and do not paste the message', 'Ask the user if missing context', 'reuse the plugin-created Goal']) {
   assert.ok(guidance.includes(part), 'guidance covers: ' + part)
 }
+assert.ok(guidance.length < 600, 'always-on native Goal guidance stays short: ' + guidance.length)
+for (const filler of ['原始请求（范围与意图以此为准）', '明确约束：', '验收标准：', '待确认：', 'Never invent scope', 'get_goal is read-only']) assert.ok(!guidance.includes(filler), 'no old protocol/filler: ' + filler)
 
 // Let the cold-start restore pass fire while there are no records yet.
 await sleep(850)
@@ -183,9 +230,9 @@ const agent = addAgent('s1')
 assert.equal(service.stateFor('s1').phase, 'off')
 let state = await service.setEnabled('s1', true)
 assert.equal(state.phase, 'awaiting'); assert.equal(state.deadlineAt, null)
-assert.match(service.promptFor('s1'), /No goal exists yet/)
+assert.match(service.promptFor('s1'), /No Goal exists yet/)
 assert.match(promptDef.text({ agent: { id: 's1' } }), /<goal_definition>[\s\S]*<persistent_mode>/)
-assert.match(promptDef.text({ agent: { id: 's1' } }), /analyzed into the structured native goal objective/)
+assert.match(promptDef.text({ agent: { id: 's1' } }), /analyzed with relevant recent conversation into a concise native Goal before work begins/)
 ok('enable with no goal -> awaiting')
 
 events.emit('session/event', { id: 's1' }, { type: 'user/message', data: {
@@ -201,17 +248,17 @@ assert.equal(state.pending, 'Build the widget\nand verify it')
 await until(() => goals.get(agent), 'deferred goal creation from the first human message')
 let goal = goals.get(agent)
 assert.ok(goal, 'goal created from the human message')
-const widgetObjective = clarifyGoalRequest('Build the widget\nand verify it')
-assert.equal(goal.objective, widgetObjective)
+const widgetObjective = DEFAULT_GOAL
+assert.equal(goal.objective, widgetObjective, 'the fake analyzer result, not the raw message, becomes the objective')
 assert.ok(isClarifiedGoalObjective(goal.objective))
-assert.match(goal.objective, /^目标：Build the widget\nand verify it\n明确约束：/)
-assert.match(goal.objective, /原始请求（范围与意图以此为准）：\nBuild the widget\nand verify it$/)
+assert.equal(goal.objective, '目标：按用户要求完成明确任务')
+assert.ok(!goal.objective.includes('Build the widget'), 'raw human prose is absent from the concise Goal')
 assert.equal(goal.maxGoalRounds, 8)
 assert.equal(goal.activation, 'armed')
 state = service.stateFor('s1')
 assert.equal(state.phase, 'active'); assert.equal(state.enabled, true)
 assert.equal(state.goalId, goal.id); assert.equal(state.pending, null); assert.ok(state.deadlineAt > Date.now() + 23 * 3600 * 1000)
-assert.match(service.promptFor('s1'), /Build the widget/)
+assert.match(service.promptFor('s1'), /按用户要求完成明确任务/)
 assert.match(service.promptFor('s1'), /Persistent mode is ON/)
 ok('first human message captures pending, then creates the armed goal outside session/event')
 
@@ -270,12 +317,12 @@ assert.equal(pendingState.phase, 'awaiting'); assert.equal(pendingState.pending,
 
 await until(() => goals.get(pendingAgent) && service.stateFor('s2').phase === 'active', 'deferred goal creation retry succeeds')
 const retryGoal = goals.get(pendingAgent)
-assert.equal(retryGoal.objective, clarifyGoalRequest('Ship the pending objective'))
+assert.equal(retryGoal.objective, DEFAULT_GOAL)
 assert.equal(retryGoal.activation, 'armed')
 pendingState = service.stateFor('s2')
 assert.equal(pendingState.goalId, retryGoal.id); assert.equal(pendingState.pending, null); assert.equal(pendingState.lastError, null)
 assert.ok(pendingState.deadlineAt > Date.now() + 23 * 3600 * 1000)
-assert.deepEqual(goals.createAttempts.filter((attempt) => attempt.sessionId === 's2').map((attempt) => attempt.objective), [clarifyGoalRequest('Ship the pending objective'), clarifyGoalRequest('Ship the pending objective')])
+assert.deepEqual(goals.createAttempts.filter((attempt) => attempt.sessionId === 's2').map((attempt) => attempt.objective), [DEFAULT_GOAL, DEFAULT_GOAL])
 assert.equal(goals.createdGoals.filter((goal) => goal.sessionId === 's2').length, 1)
 await service.writeChain
 persisted = JSON.parse(readFileSync(statePath, 'utf8'))
@@ -527,14 +574,14 @@ let result = await cmd.handler({ agent, rawInput: ' status' })
 assert.match(result.text, /持久模式/)
 result = await cmd.handler({ agent, rawInput: ' 写一个演示' })
 assert.equal(result.kind, 'success')
-const demoObjective = clarifyGoalRequest('写一个演示')
+const demoObjective = DEFAULT_GOAL
 assert.equal(goals.get(agent).objective, demoObjective)
 assert.ok(isClarifiedGoalObjective(goals.get(agent).objective))
 assert.equal(service.stateFor('s1').phase, 'active')
 // An already structured objective is accepted unchanged (idempotent), e.g.
 // when a model already followed <goal_definition>.
-const structuredDemo = clarifyGoalRequest('请帮我重构页面并添加测试。谢谢！')
-assert.equal(clarifyGoalRequest(structuredDemo), structuredDemo)
+const structuredDemo = renderClarifiedGoal({ ready: true, target: '重构页面并添加自动化测试', constraints: [], acceptance: [], pending: [] })
+assert.equal(isClarifiedGoalObjective(structuredDemo), true)
 const structuredGoalId = goals.get(agent).id
 const s1Creations = goals.createdGoals.filter((entry) => entry.sessionId === 's1').length
 assert.equal((await cmd.handler({ agent, rawInput: ' ' + structuredDemo })).kind, 'success')
@@ -602,7 +649,7 @@ assert.equal(service2.stateFor('s4').phase, 'awaiting')
 assert.equal(service2.stateFor('s4').pending, 'Restored pending objective')
 await until(() => goals.get(recoverAgent) && service2.stateFor('s4').phase === 'active'
   && service2.stateFor('s5').phase === 'active', 'restart pending/self-heal recovery', 3000)
-assert.equal(goals.get(recoverAgent).objective, clarifyGoalRequest('Restored pending objective'))
+assert.equal(goals.get(recoverAgent).objective, DEFAULT_GOAL)
 assert.equal(service2.stateFor('s4').pending, null)
 assert.equal(service2.stateFor('s5').pending, null)
 assert.equal(service2.stateFor('s5').goalId, goals.get(existingAgent).id)
@@ -619,53 +666,14 @@ service2.dispose()
 await service2.writeChain
 
 
-// ---- semantic analysis through the current session route -------------------
-// The fake LLM below records the exact route and request. It never touches the
-// network. It mimics the prepared-call contract: options must spread config.
-const llmCalls = []
-const llmPlans = []
-const fakeModelInfo = { reasoning: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] } }
-const fakeLlm = {
-  async prepareCall(config, signal, configure) {
-    const controls = configure ? configure({ maxTokens: config.maxTokens }, fakeModelInfo) : { maxTokens: config.maxTokens }
-    const resolved = { ...config, ...controls, provider: config.provider, model: config.model }
-    return {
-      config: Object.freeze(resolved),
-      stream(options) {
-        for (const key of ['provider', 'model', 'maxTokens', 'reasoningEffort']) {
-          if (options[key] !== resolved[key]) throw new Error('INVALID_PREPARED_CALL ' + key)
-        }
-        assert.equal(options.purpose, undefined, 'does not impersonate a session-title call')
-        llmCalls.push({ config: resolved, options })
-        const plan = llmPlans.shift()
-        if (plan) return plan(options.signal)
-        const fallback = { target: '验证同一会话渠道的目标分析', constraints: [], acceptance: ['目标由分析结果创建，且模型只调用一次'], pending: [] }
-        return (async function* () {
-          yield { type: 'text-delta', index: 0, text: JSON.stringify(fallback) }
-          yield { type: 'finish', reason: { kind: 'stop' } }
-        })()
-      },
-    }
-  },
-}
-function queueText(text) {
-  llmPlans.push(async function* () {
-    yield { type: 'text-delta', index: 0, text }
-    yield { type: 'finish', reason: { kind: 'stop' } }
-  })
-}
-function addRouteAgent(id) {
-  const next = addAgent(id)
-  next.model = { current: () => ({ provider: 'same-provider', model: 'same-model', reasoningEffort: 'high' }) }
-  return next
-}
-ctx.llm = fakeLlm
+// The semantic analysis cases continue below using the shared fake LLM.
 const service3 = new PersistentModeService(ctx, { deadlineHours: 24, maxGoalRounds: 8, restPollSeconds: 0.05 })
 await service3.start()
 const cmd3 = commands.get('persistent')
 
 const raw6 = '你好，我有个想法，你帮我改一下 persistent mode：现在别直接把我的整句话当 goal 了。先分析需求，把它梳理成更明确的目标，保留必须保留的约束。只允许当前会话的渠道，别换模型。谢谢！'
 const parsed6 = {
+  ready: true,
   target: '改造持久模式的目标创建：写入原生 Goal 前先分析需求，生成清晰、可验收的目标，而不是复制整段原文。',
   constraints: ['保留原始请求中的必须保留约束', '只使用当前会话渠道，不切换模型'],
   acceptance: ['显式与自动创建路径都只写入经过分析的目标陈述', '回归测试通过并记录实际证据'],
@@ -673,6 +681,13 @@ const parsed6 = {
 }
 queueText('分析如下：\n' + JSON.stringify(parsed6))
 const agent6 = addRouteAgent('s6')
+agent6.session.deriveMessages = () => [
+  { role: 'user', source: { kind: 'runtime-context' }, content: [{ type: 'text', text: 'SECRET_RUNTIME_REMINDER' }] },
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '前情：刚才讨论的是导出功能，不是发布。' }] },
+  { role: 'assistant', content: [{ type: 'reasoning', text: 'SECRET_REASONING' }, { type: 'tool-call', id: 't1', input: { text: 'SECRET_TOOL_PAYLOAD' } }, { type: 'text', text: '助手可见回复：用户只想改造目标分析。' }] },
+  { role: 'user', source: { kind: 'goal' }, content: [{ type: 'text', text: 'SECRET_GOAL_PROMPT' }] },
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: raw6 }] },
+]
 await service3.setEnabled('s6', true)
 const calls6 = llmCalls.length
 events.emit('session/event', { id: 's6' }, { type: 'user/message', data: { content: [{ type: 'text', text: raw6 }], source: { kind: 'user' } } })
@@ -686,8 +701,17 @@ assert.equal(call6.config.maxTokens, 900)
 assert.equal(call6.config.reasoningEffort, 'low', 'uses a supported lower effort on the same model')
 assert.equal(call6.options.sessionId, 's6')
 assert.equal(call6.options.signal instanceof AbortSignal, true)
-assert.match(call6.options.system, /goal analyst/)
-assert.match(call6.options.messages[0].content[0].text, /别直接把我的整句话当 goal 了/)
+assert.match(call6.options.system, /autonomous coding agent/)
+const promptText6 = call6.options.messages[0].content[0].text
+assert.match(promptText6, /别直接把我的整句话当 goal 了/)
+const payload6 = JSON.parse(promptText6.slice(promptText6.indexOf('\n') + 1))
+assert.equal(payload6.current_request, raw6, 'the entire current message is analyzed, not only its first sentence')
+assert.deepEqual(payload6.recent_conversation, [
+  { role: 'user', text: '前情：刚才讨论的是导出功能，不是发布。' },
+  { role: 'assistant', text: '助手可见回复：用户只想改造目标分析。' },
+], 'only recent human/visible assistant context is included; current request is not duplicated')
+for (const excluded of ['SECRET_RUNTIME_REMINDER', 'SECRET_REASONING', 'SECRET_TOOL_PAYLOAD', 'SECRET_GOAL_PROMPT']) assert.ok(!promptText6.includes(excluded), 'non-conversation traffic excluded: ' + excluded)
+assert.ok(payload6.recent_conversation.length <= 8 && payload6.recent_conversation.reduce((n, m) => n + m.text.length, 0) <= 6000)
 assert.equal(goal6.objective, renderClarifiedGoal(parsed6))
 assert.match(goal6.objective, /^目标：改造持久模式的目标创建/)
 assert.ok(!goal6.objective.includes('你好'))
@@ -706,7 +730,7 @@ events.emit('session/event', { id: 's7' }, { type: 'user/message', data: { conte
 await until(() => goals.get(agent7) && service3.stateFor('s7').phase === 'active', 'cached analysis retry goal', 5000)
 assert.equal(llmCalls.length - calls7, 1)
 assert.equal(goals.createAttempts.filter((attempt) => attempt.sessionId === 's7').length, 2)
-assert.equal(goals.get(agent7).objective, renderClarifiedGoal({ target: '验证同一会话渠道的目标分析', constraints: [], acceptance: ['目标由分析结果创建，且模型只调用一次'], pending: [] }))
+assert.equal(goals.get(agent7).objective, DEFAULT_GOAL)
 ok('transient create failure retries with the cached semantic objective and only one model call')
 
 // Explicit /persistent <request> uses the same analyzer; a second objective updates
@@ -717,9 +741,9 @@ let result8 = await cmd3.handler({ agent: agent8, rawInput: ' 请帮我重构目
 assert.equal(result8.kind, 'success')
 const goal8 = goals.get(agent8)
 assert.equal(llmCalls.length - calls8, 1)
-assert.equal(goal8.objective, renderClarifiedGoal({ target: '验证同一会话渠道的目标分析', constraints: [], acceptance: ['目标由分析结果创建，且模型只调用一次'], pending: [] }))
+assert.equal(goal8.objective, DEFAULT_GOAL)
 const goal8Id = goal8.id
-queueText(JSON.stringify({ target: '把目标陈述改为明确的结果', constraints: ['只改 index.js'], acceptance: ['目标中不含对话性措辞'], pending: [] }))
+queueText(JSON.stringify({ ready: true, target: '把目标陈述改为明确的结果', constraints: ['只改 index.js'], acceptance: ['目标中不含对话性措辞'], pending: [] }))
 result8 = await cmd3.handler({ agent: agent8, rawInput: ' 再改一下：只改 index.js，把目标说得更明确。' })
 assert.equal(result8.kind, 'success')
 assert.equal(llmCalls.length - calls8, 2)
@@ -732,50 +756,107 @@ assert.equal(llmCalls.length - calls8, 2, 'structured objective is idempotent an
 assert.equal(goals.get(agent8).objective, structured8)
 ok('explicit objective create/edit uses the analyzer and skips already structured input')
 
-// Malformed output falls back to deterministic structure rather than creating a vague or invented Goal.
+// An explicit edit analysis failure must surface and leave the existing Goal intact.
+const beforeFailedEdit8 = goals.get(agent8)
+const editCalls8 = llmCalls.length
+llmPlans.push(async function* () { throw new Error('explicit edit route offline') })
+const failedResult8 = await cmd3.handler({ agent: agent8, rawInput: ' 只改 index.js，把目标说得更明确。' })
+assert.equal(failedResult8.kind, 'error')
+assert.match(failedResult8.text, /explicit edit route offline/)
+assert.equal(llmCalls.length - editCalls8, 1)
+assert.deepEqual(goals.get(agent8), beforeFailedEdit8, 'failed analysis does not edit objective, id, revision, or phase')
+assert.equal(goals.get(agent8).objective, structured8)
+assert.match(service3.stateFor('s8').lastError, /^目标分析失败：explicit edit route offline/)
+assert.equal(service3.stateFor('s8').phase, 'active')
+ok('explicit edit analysis failure throws and leaves the active native Goal unchanged')
+
+// Malformed output is a visible analysis failure: never create from raw prose.
 const agent9 = addRouteAgent('s9')
 await service3.setEnabled('s9', true)
 const logs9 = logs.length
+const calls9 = llmCalls.length
+const raw9 = '把导出按钮加到设置页，不要动导入功能。'
 queueText('I cannot provide structured data for this message.')
-events.emit('session/event', { id: 's9' }, { type: 'user/message', data: { content: [{ type: 'text', text: '把导出按钮加到设置页，不要动导入功能。' }], source: { kind: 'user' } } })
-await until(() => goals.get(agent9) && service3.stateFor('s9').phase === 'active', 'malformed analysis fallback', 3000)
-assert.equal(goals.get(agent9).objective, clarifyGoalRequest('把导出按钮加到设置页，不要动导入功能。'))
-assert.ok(logs.slice(logs9).some((line) => line.includes('no valid structured objective')))
-ok('malformed model output keeps the deterministic structured fallback and warns')
+events.emit('session/event', { id: 's9' }, { type: 'user/message', data: { content: [{ type: 'text', text: raw9 }], source: { kind: 'user' } } })
+await until(() => service3.stateFor('s9').lastError?.includes('模型没有返回有效结果'), 'malformed analysis is recorded as failure', 3000)
+assert.equal(goals.get(agent9), undefined, 'malformed analysis never falls back to the raw message')
+assert.equal(llmCalls.length - calls9, 1)
+assert.equal(service3.stateFor('s9').phase, 'awaiting')
+assert.equal(service3.stateFor('s9').pending, raw9, 'raw request stays pending for clarification')
+assert.match(service3.stateFor('s9').lastError, /目标分析失败：模型没有返回有效结果/)
+assert.ok(logs.slice(logs9).some((line) => line.includes('模型没有返回有效结果')))
+let failedPrompt9 = service3.promptFor('s9')
+assert.match(failedPrompt9, /could not be analyzed into a clear objective/)
+assert.match(failedPrompt9, /Do not treat the failed request as an approved objective/)
+assert.match(failedPrompt9, /目标分析失败/)
+assert.match(service3.statusHint(service3.stateFor('s9')), /补充具体信息后发送/)
+await sleep(80)
+assert.equal(goals.get(agent9), undefined, 'failure does not schedule an automatic model retry')
+assert.equal(llmCalls.length - calls9, 1, 'failed analysis is attempted only once')
+ok('malformed output creates no Goal, exposes the analysis failure and prompt, and does not retry automatically')
 
-// A stream failure also keeps pending retryable and uses the analyzed fallback.
+// A new human reply after failure is the next request; analyze it once with the
+// old fragment retained in session history (provided by DSH, empty in this fake).
+const clarified9 = { ready: true, target: '在设置页添加导出按钮，同时保留现有导入功能。', constraints: ['保留现有导入功能'], acceptance: [], pending: [] }
+queueText(JSON.stringify(clarified9))
+events.emit('session/event', { id: 's9' }, { type: 'user/message', data: { content: [{ type: 'text', text: '补充：要加的是设置页的导出按钮，现有导入功能不要动。' }], source: { kind: 'user' } } })
+await until(() => goals.get(agent9) && service3.stateFor('s9').phase === 'active', 'clarification after failed analysis creates goal', 3000)
+assert.equal(llmCalls.length - calls9, 2, 'only the new human reply triggers a second analysis')
+assert.equal(goals.get(agent9).objective, renderClarifiedGoal(clarified9))
+assert.equal(goals.get(agent9).objective, '目标：在设置页添加导出按钮，同时保留现有导入功能。\n明确约束：\n- 保留现有导入功能')
+assert.equal(service3.stateFor('s9').pending, null)
+assert.equal(service3.stateFor('s9').lastError, null)
+ok('after failed analysis a human clarification is analyzed once and creates the clear Goal')
+
+// A stream failure records an explicit error and leaves no Goal or retry loop.
 const agent10 = addRouteAgent('s10')
 await service3.setEnabled('s10', true)
 const logs10 = logs.length
+const calls10 = llmCalls.length
+const raw10 = '写一份简短说明，并验证输出。'
 llmPlans.push(async function* () { throw new Error('upstream unavailable') })
-events.emit('session/event', { id: 's10' }, { type: 'user/message', data: { content: [{ type: 'text', text: '写一份简短说明，并验证输出。' }], source: { kind: 'user' } } })
-await until(() => goals.get(agent10) && service3.stateFor('s10').phase === 'active', 'stream failure fallback', 3000)
-assert.equal(goals.get(agent10).objective, clarifyGoalRequest('写一份简短说明，并验证输出。'))
-assert.ok(logs.slice(logs10).some((line) => line.includes('goal clarification model failed')))
-ok('model stream failure falls back without losing the request')
+events.emit('session/event', { id: 's10' }, { type: 'user/message', data: { content: [{ type: 'text', text: raw10 }], source: { kind: 'user' } } })
+await until(() => service3.stateFor('s10').lastError?.includes('upstream unavailable'), 'stream failure is recorded', 3000)
+assert.equal(goals.get(agent10), undefined, 'stream failure never falls back to the raw message')
+assert.equal(service3.stateFor('s10').phase, 'awaiting')
+assert.equal(service3.stateFor('s10').pending, raw10)
+assert.match(service3.stateFor('s10').lastError, /^目标分析失败：upstream unavailable$/)
+assert.match(service3.promptFor('s10'), /upstream unavailable/)
+assert.ok(logs.slice(logs10).some((line) => line.includes('尚未创建 Goal')))
+await sleep(80)
+assert.equal(llmCalls.length - calls10, 1)
+assert.equal(goals.get(agent10), undefined)
+await service3.setEnabled('s10', false)
+ok('model stream failure is exposed, retains the pending request, and creates no Goal')
 
-// Abort the bounded auxiliary call on timeout; the fallback still creates a Goal.
+// Abort the bounded auxiliary call on timeout; failure is explicit, not fallback.
 const agent11 = addRouteAgent('s11')
 await service3.setEnabled('s11', true)
 const priorTimeout = service3.goalClarifyTimeoutMs
+const calls11 = llmCalls.length
 let sawAbort = false
 service3.goalClarifyTimeoutMs = 30
 llmPlans.push(async function* (signal) {
-  await new Promise((resolve, reject) => {
+  await new Promise((resolve) => {
     if (signal.aborted) { sawAbort = true; resolve(); return }
     signal.addEventListener('abort', () => { sawAbort = true; resolve() }, { once: true })
   })
   yield { type: 'finish', reason: { kind: 'aborted' } }
 })
 try {
-  events.emit('session/event', { id: 's11' }, { type: 'user/message', data: { content: [{ type: 'text', text: '超时也要保留请求并回退。' }], source: { kind: 'user' } } })
-  await until(() => goals.get(agent11) && service3.stateFor('s11').phase === 'active', 'timeout fallback', 3000)
-  assert.equal(sawAbort, true)
-  assert.equal(goals.get(agent11).objective, clarifyGoalRequest('超时也要保留请求并回退。'))
+  events.emit('session/event', { id: 's11' }, { type: 'user/message', data: { content: [{ type: 'text', text: '超时后不应把原文当目标。' }], source: { kind: 'user' } } })
+  await until(() => service3.stateFor('s11').lastError?.includes('timed out'), 'timeout is recorded', 3000)
+  assert.equal(sawAbort, true, 'the timeout aborts its own auxiliary call')
+  assert.equal(goals.get(agent11), undefined, 'timeout never falls back to the raw message')
+  assert.equal(service3.stateFor('s11').phase, 'awaiting')
+  assert.equal(service3.stateFor('s11').pending, '超时后不应把原文当目标。')
+  assert.match(service3.promptFor('s11'), /timed out/)
+  assert.equal(llmCalls.length - calls11, 1)
 } finally {
   service3.goalClarifyTimeoutMs = priorTimeout
 }
-ok('clarifier timeout aborts its own auxiliary call and still creates the Goal from fallback')
+await service3.setEnabled('s11', false)
+ok('clarifier timeout aborts its own auxiliary call, reports the failure, and creates no Goal')
 
 // A Goal reset/disable while analysis is in flight must not create a late ghost Goal.
 const agent12 = addRouteAgent('s12')
@@ -785,7 +866,7 @@ const gate12 = new Promise((resolve) => { release12 = resolve })
 const calls12 = llmCalls.length
 llmPlans.push(async function* () {
   await gate12
-  yield { type: 'text-delta', index: 0, text: JSON.stringify({ target: '不应创建的迟到目标', constraints: [], acceptance: ['没有 Goal 被创建'], pending: [] }) }
+  yield { type: 'text-delta', index: 0, text: JSON.stringify({ ready: true, target: '不应创建的迟到目标', constraints: [], acceptance: ['没有 Goal 被创建'], pending: [] }) }
   yield { type: 'finish', reason: { kind: 'stop' } }
 })
 events.emit('session/event', { id: 's12' }, { type: 'user/message', data: { content: [{ type: 'text', text: '这条请求在分析中被取消。' }], source: { kind: 'user' } } })
@@ -796,6 +877,121 @@ await sleep(60)
 assert.equal(goals.get(agent12), undefined, 'stale analysis result cannot create a Goal after disable')
 assert.equal(service3.stateFor('s12').enabled, false)
 ok('async analysis revalidates after await and cannot create a stale Goal')
+
+
+// A context-dependent fragment is analyzed from the full recent conversation;
+// the model result (not the fragment or its first sentence) becomes the Goal.
+const agent13 = addRouteAgent('s13')
+agent13.session.deriveMessages = () => [
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '请给设置页加一个导出按钮，保留导入功能，暂时不要发布。' }] },
+  { role: 'assistant', content: [{ type: 'text', text: '已加好设置页导出按钮，并通过了导出测试。' }] },
+]
+await service3.setEnabled('s13', true)
+const calls13 = llmCalls.length
+const fragment13 = '这个功能怎么样？可以发布吗？'
+const resolved13 = { ready: true, target: '评估已实现的设置页导出按钮与导入兼容性，并判断能否发布。', constraints: ['保留现有导入功能'], acceptance: ['说明实际测试证据与发布判断'], pending: [] }
+queueText(JSON.stringify(resolved13))
+events.emit('session/event', { id: 's13' }, { type: 'user/message', data: { content: [{ type: 'text', text: fragment13 }], source: { kind: 'user' } } })
+await until(() => goals.get(agent13) && service3.stateFor('s13').phase === 'active', 'contextual fragment analyzed', 3000)
+assert.equal(llmCalls.length - calls13, 1)
+const call13 = llmCalls[calls13]
+const prompt13 = call13.options.messages[0].content[0].text
+const payload13 = JSON.parse(prompt13.slice(prompt13.indexOf('\n') + 1))
+assert.equal(payload13.current_request, fragment13)
+assert.deepEqual(payload13.recent_conversation, [
+  { role: 'user', text: '请给设置页加一个导出按钮，保留导入功能，暂时不要发布。' },
+  { role: 'assistant', text: '已加好设置页导出按钮，并通过了导出测试。' },
+])
+assert.equal(goals.get(agent13).objective, renderClarifiedGoal(resolved13))
+assert.ok(!goals.get(agent13).objective.includes(fragment13), 'the fragment is resolved, not copied as the Goal')
+ok('a context-dependent fragment is analyzed with real recent conversation; its resolved result becomes the Goal')
+
+// Genuinely missing context must return one question, not a guessed Goal.
+const agent14 = addRouteAgent('s14')
+await service3.setEnabled('s14', true)
+const calls14 = llmCalls.length
+const fragment14 = '这个功能怎么样？发布一下。'
+const question14 = '你指的是哪一个功能？希望发布到哪个渠道？'
+queueText(JSON.stringify({ ready: false, question: question14 }))
+events.emit('session/event', { id: 's14' }, { type: 'user/message', data: { content: [{ type: 'text', text: fragment14 }], source: { kind: 'user' } } })
+await until(() => service3.stateFor('s14').lastError?.includes('需要补充信息'), 'clarification question recorded', 3000)
+assert.equal(goals.get(agent14), undefined, 'genuine ambiguity never becomes a guessed Goal')
+assert.equal(llmCalls.length - calls14, 1)
+assert.equal(service3.stateFor('s14').phase, 'awaiting')
+assert.equal(service3.stateFor('s14').pending, fragment14, 'the original ambiguous request remains pending')
+assert.equal(service3.stateFor('s14').lastError, '需要补充信息：' + question14)
+assert.match(service3.promptFor('s14'), new RegExp(question14))
+assert.match(service3.promptFor('s14'), /Do not treat the failed request as an approved objective/)
+assert.match(promptDef.text({ agent: { id: 's14' } }), new RegExp(question14))
+assert.match(service3.statusHint(service3.stateFor('s14')), /补充具体信息后发送/)
+await sleep(80)
+assert.equal(llmCalls.length - calls14, 1, 'asking for clarification does not auto-loop the model')
+assert.equal(goals.get(agent14), undefined)
+await service3.setEnabled('s14', false)
+ok('unclear fragment returns ready:false: no Goal, explicit question in status and prompt, one model call')
+
+// A periodic restore racing an in-flight analysis must never start a second paid call.
+const agent15 = addRouteAgent('s15')
+await service3.setEnabled('s15', true)
+let release15
+const gate15 = new Promise((resolve) => { release15 = resolve })
+const calls15 = llmCalls.length
+llmPlans.push(async function* () {
+  await gate15
+  yield { type: 'text-delta', index: 0, text: JSON.stringify({ ready: true, target: '只分析一次并创建明确目标', constraints: [], acceptance: [], pending: [] }) }
+  yield { type: 'finish', reason: { kind: 'stop' } }
+})
+events.emit('session/event', { id: 's15' }, { type: 'user/message', data: { content: [{ type: 'text', text: '分析完成前还原任务可能再次触发。' }], source: { kind: 'user' } } })
+await until(() => llmCalls.length > calls15, 'overlap test analysis in flight', 3000)
+service3.reconcileAgent(agent15, 'analysis-in-flight')
+service3.reconcileAgent(agent15, 'analysis-in-flight-again')
+await sleep(40)
+assert.equal(llmCalls.length - calls15, 1, 'restore sees an already-running analysis and does not start another')
+release15()
+await until(() => goals.get(agent15) && service3.stateFor('s15').phase === 'active', 'overlap test goal created', 3000)
+await sleep(80)
+assert.equal(llmCalls.length - calls15, 1, 'overlapping restore also does not rerun after success')
+assert.equal(goals.get(agent15).objective, '目标：只分析一次并创建明确目标')
+ok('restore reconciliation racing in-flight analysis never starts a duplicate model call')
+
+// First explicit request failure: no Goal exists, error is visible, one call only.
+const agent16 = addRouteAgent('s16')
+const calls16 = llmCalls.length
+queueText('not a valid analysis')
+const failedResult16 = await cmd3.handler({ agent: agent16, rawInput: ' 请整理需求并落地目标。' })
+assert.equal(failedResult16.kind, 'error')
+assert.match(failedResult16.text, /模型没有返回有效结果/)
+assert.equal(goals.get(agent16), undefined, 'failed first explicit analysis creates no Goal')
+assert.equal(llmCalls.length - calls16, 1)
+assert.equal(service3.stateFor('s16').phase, 'awaiting')
+assert.match(service3.stateFor('s16').lastError, /目标分析失败：模型没有返回有效结果/)
+assert.match(service3.promptFor('s16'), /could not be analyzed into a clear objective/)
+await service3.setEnabled('s16', false)
+ok('first explicit analysis failure throws, creates no Goal, and reports the error')
+
+// Transcript context is recent and bounded: no old messages, no giant prompt.
+const agent17 = addRouteAgent('s17')
+const history17 = []
+for (let i = 0; i < 12; i += 1) {
+  history17.push({ role: i % 2 ? 'assistant' : 'user', source: { kind: i % 2 ? 'assistant' : 'user' }, content: [{ type: 'text', text: (i === 11 ? '最新历史消息 ' : i === 0 ? '最早历史消息 ' : '历史消息' + i + ' ') + String(i).repeat(2500) }] })
+}
+agent17.session.deriveMessages = () => history17
+await service3.setEnabled('s17', true)
+const calls17 = llmCalls.length
+queueText(JSON.stringify({ ready: true, target: '综合近期讨论给出下一步', constraints: [], acceptance: [], pending: [] }))
+events.emit('session/event', { id: 's17' }, { type: 'user/message', data: { content: [{ type: 'text', text: '整理以上讨论，给出下一步。' }], source: { kind: 'user' } } })
+await until(() => goals.get(agent17) && service3.stateFor('s17').phase === 'active', 'bounded context analyzed', 3000)
+assert.equal(llmCalls.length - calls17, 1)
+const prompt17 = llmCalls[calls17].options.messages[0].content[0].text
+const payload17 = JSON.parse(prompt17.slice(prompt17.indexOf('\n') + 1))
+const context17 = payload17.recent_conversation
+assert.ok(context17.length > 0 && context17.length <= 8, 'at most eight recent context entries')
+assert.ok(context17.reduce((sum, m) => sum + m.text.length, 0) <= 6000, 'context text bounded to 6000 chars')
+assert.ok(context17.every((m) => m.text.length <= 1800), 'each historical message keeps head and tail within 1800 chars')
+assert.ok(context17.some((m) => m.text.startsWith('最新历史消息')), 'latest history is included')
+assert.ok(!context17.some((m) => m.text.includes('最早历史消息')), 'oldest history is excluded by the budget')
+assert.ok(prompt17.length < 7500, 'auxiliary payload (request + bounded history + contract wrapper) stays small')
+ok('recent conversation sampling keeps the latest history within 8 messages, 1800 per message, 6000 total')
 
 service3.dispose()
 await service3.writeChain
