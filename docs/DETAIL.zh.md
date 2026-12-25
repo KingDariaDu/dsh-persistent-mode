@@ -1,4 +1,6 @@
-# dsh-persistent-mode 0.6.5 — DSH 中的官方 Persistent 选择器
+# dsh-persistent-mode 0.6.6 — DSH 中的官方 Persistent 选择器
+
+**0.6.6 让客户端构建源自包含并可复现。** 生成现行 `client.js` 所需的四个输入现在随仓库保存于 `src/`，`scripts/build-client.mjs` 从脚本自身 URL 得到仓库根。换一个 cwd 重建得到逐字节相同的客户端（233076 字符；SHA-256 `68164378940ce51f26e2b767d6fdb5273d9c8abbda72b96eec7e0ac426ffc34e`），已跟踪产物无差异。运行时行为与 0.6.5 相同。
 
 **0.6.5 去掉输入框上方重复的 Goal 段落。** 原生 Goal 条是唯一显示目标正文的状态行；持续模式 dock 只保留标签、阶段、轮次、剩余时间和暂停/退出操作，运行中与已暂停不再显示目标副本。`stalled` 仅保留恢复提示，`awaiting`、`resting`、`blocked` 保留简短的可操作引导。运行窗口的 CUA 截图（主 README 已内联 `docs/dock-dedup-0.6.5.png`）显示原生 Goal 后接紧凑的持续模式条。六阶段客户端回归在上一版 0.6.4 客户端的第一处重复目标断言失败，重建后通过。选择器几何、动效、Goal 与 Host 行为不变。
 

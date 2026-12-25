@@ -1,4 +1,6 @@
-# dsh-persistent-mode 0.6.5 — official Persistent picker in DSH
+# dsh-persistent-mode 0.6.6 — official Persistent picker in DSH
+
+**0.6.6 makes the client build self-contained and reproducible.** The four inputs that produce the shipped `client.js` are now tracked in `src/`, and `scripts/build-client.mjs` derives the repo root from its own URL. A rebuild from another cwd produced the byte-identical client (233076 chars; SHA-256 `68164378940ce51f26e2b767d6fdb5273d9c8abbda72b96eec7e0ac426ffc34e`) with no tracked diff. Runtime behavior is unchanged from 0.6.5.
 
 **0.6.5 removes the duplicate Goal paragraph above the composer.** The native Goal bar is the sole status row for the objective itself. The persistent-mode dock now carries only its label, phase, round count, remaining time and Pause/Exit controls; active and paused render no objective passage. Stalled keeps just its recovery hint, and awaiting, resting and blocked keep their short actionable hints. A CUA capture of the live DSH window (`docs/dock-dedup-0.6.5.png`, inlined from the main README) shows the native Goal followed by the compact persistent strip. The six-phase client regression fails on the previous 0.6.4 client at its first duplicate-objective assertion and passes after the rebuild. Other picker geometry, motion, Goal and host behavior are untouched.
 

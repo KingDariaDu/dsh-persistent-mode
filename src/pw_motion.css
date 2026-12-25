@@ -1,0 +1,104 @@
+/* Motion polish — restrained, interruptible transitions for every picker surface. */
+@property --pw-fill-a{syntax:"<color>";inherits:true;initial-value:#0069cc}
+@property --pw-fill-b{syntax:"<color>";inherits:true;initial-value:#0069cc}
+@property --pw-fill-c{syntax:"<color>";inherits:true;initial-value:#0069cc}
+/* The single animated geometry source: knob centre = fill reveal boundary. */
+@property --pw-progress{syntax:"<number>";inherits:true;initial-value:0}
+
+/* Card: rise from the real trigger anchor; a quicker, accelerating dismissal. */
+.dsh-pw-card{--pw-fill-a:#0069cc;--pw-fill-b:#0069cc;--pw-fill-c:#0069cc;--pw-fill-mid:50%;--pw-out:cubic-bezier(.16,1,.3,1);--pw-glide:cubic-bezier(.22,.8,.28,1);--pw-soft:cubic-bezier(.2,.8,.2,1);transform-origin:var(--pw-origin-x,50%) var(--pw-origin-y,100%);animation:dsh-pw-rise-in .56s cubic-bezier(.2,.82,.25,1) both}
+.dsh-pw-card[data-exit="true"]{animation:dsh-pw-recede-out .26s cubic-bezier(.4,0,.2,1) both;pointer-events:none}
+@keyframes dsh-pw-rise-in{from{opacity:0;transform:translate3d(0,13px,0) scale(.93)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes dsh-pw-recede-out{from{opacity:1;transform:translate3d(0,0,0) scale(1)}to{opacity:0;transform:translate3d(0,5px,0) scale(.965)}}
+
+/* One directional content transition per navigation; the first open relies on the card spring alone. */
+.dsh-pw-view[data-nav="true"]{animation:dsh-pw-view-forward .38s var(--pw-out) both}
+.dsh-pw-view--power[data-nav="true"]{animation-name:dsh-pw-view-back}
+@keyframes dsh-pw-view-forward{from{opacity:0;transform:translate3d(14px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes dsh-pw-view-back{from{opacity:0;transform:translate3d(-10px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+
+/* Trigger: tactile press, rotating disclosure chevron, and a soft entrance for new labels. */
+.dsh-pw-chip{transition:background-color .24s ease,color .24s ease,transform .26s var(--pw-out)}
+.dsh-pw-chip:active:not(:disabled){transform:scale(.965)}
+.dsh-pw-chev{transition:transform .44s var(--pw-out)}
+.dsh-pw-chip[aria-expanded="true"] .dsh-pw-chev{transform:rotate(180deg)}
+.dsh-pw-text-enter{display:inline-block;animation:dsh-pw-label-enter .38s var(--pw-out) both}
+@keyframes dsh-pw-label-enter{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+
+/* Strength title: all option labels remain mounted as a centred vertical dial. */
+.dsh-pw-title-idle{display:block;height:30px;min-width:1px;transform:translate3d(0,0,0);transition:opacity .24s ease .045s,transform .46s var(--pw-out)}
+.dsh-pw-title-persistent{top:-1px;transform:translate3d(-50%,8px,0) scale(.97);transition:opacity .13s cubic-bezier(.4,0,1,1),transform .48s var(--pw-out)}
+.dsh-pw-card[data-persistent="true"] .dsh-pw-title-idle{opacity:0;transform:translate3d(0,-8px,0) scale(.985);transition:opacity .13s cubic-bezier(.4,0,1,1),transform .46s var(--pw-out)}
+.dsh-pw-card[data-persistent="true"] .dsh-pw-title-persistent{opacity:1;transform:translate3d(-50%,0,0) scale(1);transition:opacity .24s ease .045s,transform .48s var(--pw-out)}
+.dsh-pw-title-option{position:absolute;left:50%;top:0;display:block;white-space:nowrap;pointer-events:none;z-index:1;opacity:0;transform:translate3d(-50%,calc(var(--pw-option-offset,1) * 11px),0) scale(.985);transition:transform .48s var(--pw-out),opacity .13s cubic-bezier(.4,0,1,1);will-change:transform,opacity}
+.dsh-pw-title-option.is-before{--pw-option-offset:-1}
+.dsh-pw-title-option.is-after{--pw-option-offset:1}
+.dsh-pw-title-option.is-active{z-index:2;opacity:1;transform:translate3d(-50%,0,0) scale(1);transition:transform .48s var(--pw-out),opacity .24s ease .045s}
+.dsh-pw-title-option[data-tier="standard"]{color:#0069cc}
+.dsh-pw-title-option[data-tier="max"]{color:#657de7}
+.dsh-pw-title-option[data-tier="ultra"]{color:#704bd7}
+body[data-ds-dark-theme] .dsh-pw-title-option[data-tier="standard"]{color:#8ea9ff}
+body[data-ds-dark-theme] .dsh-pw-title-option[data-tier="max"]{color:#98a9ff}
+body[data-ds-dark-theme] .dsh-pw-title-option[data-tier="ultra"]{color:#a064ff}
+.dsh-pw-title-option.is-swap{opacity:1;animation:dsh-pw-title-swap .46s var(--pw-out) both}
+@keyframes dsh-pw-title-swap{from{opacity:0;transform:translate3d(-50%,7px,0) scale(.985)}to{opacity:1;transform:translate3d(-50%,0,0) scale(1)}}
+
+/* Subtitle: model and transient notice cross through each other instead of blinking. */
+.dsh-pw-sub{transition:color .36s ease}
+.dsh-pw-sub-warning{transform:translate3d(-50%,7px,0) scale(.985);transition:opacity .13s cubic-bezier(.4,0,1,1),transform .48s var(--pw-out)}
+.dsh-pw-sub.is-warning .dsh-pw-sub-warning{transform:translate3d(-50%,0,0) scale(1);transition:opacity .24s ease .035s,transform .48s var(--pw-out)}
+.dsh-pw-modelbtn{opacity:1;transform:translate3d(0,0,0);transition:opacity .24s ease .035s,transform .48s var(--pw-out),color .22s ease}
+.dsh-pw-sub.is-warning .dsh-pw-modelbtn{opacity:0;transform:translate3d(0,-7px,0);transition:opacity .13s cubic-bezier(.4,0,1,1),transform .48s var(--pw-out),color .22s ease}
+.dsh-pw-subchev{transition:transform .36s var(--pw-out)}
+.dsh-pw-modelbtn:hover:not(:disabled) .dsh-pw-subchev{transform:translate3d(2px,0,0)}
+
+/* Fluid fill: typed color channels interpolate the gradient itself as the tier changes. */
+.dsh-pw-card[data-tier="max"]:not([data-persistent="true"]){--pw-fill-a:#0574e8;--pw-fill-b:#3379ed;--pw-fill-c:#7369ec;--pw-fill-mid:48%}
+.dsh-pw-card[data-tier="ultra"]:not([data-persistent="true"]){--pw-fill-a:#5c98ff;--pw-fill-b:#795ffa;--pw-fill-c:#8a5af3}
+.dsh-pw-card[data-persistent="true"][data-idle-tier="max"]{--pw-fill-a:#0574e8;--pw-fill-b:#3379ed;--pw-fill-c:#7369ec;--pw-fill-mid:48%}
+.dsh-pw-card[data-persistent="true"][data-idle-tier="ultra"]{--pw-fill-a:#5c98ff;--pw-fill-b:#795ffa;--pw-fill-c:#8a5af3}
+body[data-ds-dark-theme] .dsh-pw-card{--pw-fill-a:#2a7af5;--pw-fill-b:#357df3;--pw-fill-c:#3f7ff1;--pw-fill-mid:50%}
+body[data-ds-dark-theme] .dsh-pw-card[data-tier="max"]:not([data-persistent="true"]){--pw-fill-a:#056bf5;--pw-fill-b:#456cf9;--pw-fill-c:#8964f3;--pw-fill-mid:48%}
+body[data-ds-dark-theme] .dsh-pw-card[data-tier="ultra"]:not([data-persistent="true"]){--pw-fill-a:#5c8cff;--pw-fill-b:#7869ff;--pw-fill-c:#9356ff;--pw-fill-mid:48%}
+body[data-ds-dark-theme] .dsh-pw-card[data-persistent="true"][data-idle-tier="max"]{--pw-fill-a:#056bf5;--pw-fill-b:#456cf9;--pw-fill-c:#8964f3;--pw-fill-mid:48%}
+body[data-ds-dark-theme] .dsh-pw-card[data-persistent="true"][data-idle-tier="ultra"]{--pw-fill-a:#5c8cff;--pw-fill-b:#7869ff;--pw-fill-c:#9356ff;--pw-fill-mid:48%}
+.dsh-pw-row{transition:gap .46s var(--pw-out)}
+.dsh-pw-track{transition:--pw-progress .46s var(--pw-out),width .46s var(--pw-out),background-color .36s ease,box-shadow .42s ease}
+.dsh-pw-fill{width:100%;background:linear-gradient(90deg,var(--pw-fill-a) 0%,var(--pw-fill-b) var(--pw-fill-mid),var(--pw-fill-c) 100%);clip-path:inset(0 calc((1 - var(--pw-progress,0)) * (100% - 52px) + 26px) 0 0);transition:opacity .16s ease,--pw-fill-a .42s ease,--pw-fill-b .42s ease,--pw-fill-c .42s ease}
+.dsh-pw-card[data-persistent="true"] .dsh-pw-fill{clip-path:inset(0)!important;opacity:1!important}
+.dsh-pw-fill::after{transition:opacity .36s ease}
+.dsh-pw-knob{left:calc(26px + (100% - 52px) * var(--pw-progress,0));transition:opacity .24s ease,transform .38s var(--pw-out),box-shadow .32s ease}
+.dsh-pw-card:not([data-persistent="true"]) .dsh-pw-track:active:not([aria-disabled="true"]) .dsh-pw-knob{transform:scale(1.045);box-shadow:0 0 0 1px var(--pw-knob-border),0 3px 11px rgba(0,0,0,.17),0 0 0 6px rgba(0,110,220,.075)}
+/* Dragging retargets the shared progress faster; both derived edges move together. */
+.dsh-pw-track[data-dragging="true"]{transition:--pw-progress .25s cubic-bezier(.22,.8,.28,1),width .46s var(--pw-out),background-color .36s ease,box-shadow .42s ease}
+.dsh-pw-track[data-dragging="true"] .dsh-pw-fill{transition:opacity .16s ease,--pw-fill-a .32s ease,--pw-fill-b .32s ease,--pw-fill-c .32s ease}
+.dsh-pw-track[data-dragging="true"] .dsh-pw-knob{transition:opacity .16s ease,transform .2s ease,box-shadow .2s ease}
+.dsh-pw-dots{transition:opacity .32s ease}
+.dsh-pw-dot{transition:background-color .32s ease}
+.dsh-pw-dot.is-on{animation:dsh-pw-dot-on .38s var(--pw-out) both;animation-delay:calc(var(--pw-dot-index,0) * 18ms)}
+@keyframes dsh-pw-dot-on{from{transform:scale(.7);opacity:.6}to{transform:scale(1);opacity:1}}
+.dsh-pw-field{animation:dsh-pw-field-in .44s ease-out both}
+@keyframes dsh-pw-field-in{from{opacity:0}to{opacity:1}}
+.dsh-pw-dragtip{left:calc(26px + (100% - 52px) * var(--pw-progress,0));animation:dsh-pw-dragtip-in .24s var(--pw-out) both}
+@keyframes dsh-pw-dragtip-in{from{opacity:0;transform:translate3d(-50%,4px,0) scale(.9)}to{opacity:1;transform:translate3d(-50%,0,0) scale(1)}}
+
+/* Controls answer hover and press without shifting the settled official geometry. */
+.dsh-pw-bolt{transition:background-color .26s ease,color .26s ease,box-shadow .42s ease,transform .28s var(--pw-out),left .42s var(--pw-out),width .42s var(--pw-out),height .42s var(--pw-out),border-radius .42s var(--pw-out)}
+.dsh-pw-bolt:active:not(:disabled){transform:translateY(-50%) scale(.88)}
+.dsh-pw-bolt svg{transition:width .42s var(--pw-out),height .42s var(--pw-out)}
+.dsh-pw-reset{transition:background-color .24s ease,color .24s ease,transform .28s var(--pw-out)}
+.dsh-pw-reset:active:not(:disabled){transform:translateY(-50%) scale(.88)}
+.dsh-pw-reset svg{transition:transform .44s var(--pw-out)}
+.dsh-pw-reset:hover:not(:disabled) svg{transform:rotate(-24deg)}
+.dsh-pw-inf{transition:background-color .34s ease,color .34s ease,box-shadow .38s ease,transform .34s var(--pw-out),opacity .22s ease}
+.dsh-pw-inf:active:not(:disabled){transform:translateY(-50%) scale(.93)}
+.dsh-pw-inf svg{transition:transform .48s var(--pw-out)}
+.dsh-pw-inf[data-active="true"] svg{transform:rotate(180deg)}
+.dsh-pw-inf[data-tip]::after{transform:translate3d(-50%,4px,0) scale(.96);transition:opacity .18s ease,transform .32s var(--pw-out),visibility .18s}
+.dsh-pw-inf[data-tip]:hover::after,.dsh-pw-inf[data-tip]:focus-visible::after{transform:translate3d(-50%,0,0) scale(1)}
+.dsh-pw-micon{transition:background-color .22s ease,color .22s ease,transform .26s var(--pw-out)}
+.dsh-pw-micon:active:not(:disabled){transform:scale(.9)}
+.dsh-pw-mrow{transition:background-color .22s ease,color .22s ease,transform .24s var(--pw-out)}
+.dsh-pw-mrow:active:not(:disabled){transform:scale(.985)}
+.dsh-pw-soft-enter{animation:dsh-pw-soft-in .34s var(--pw-out) both}
+@keyframes dsh-pw-soft-in{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}

@@ -1,5 +1,7 @@
 # dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
 
+**0.6.6 让客户端构建源随仓库保存。** `client.js` 以前由同级 `_tmp_persistent_preview` 目录中的四个输入生成，源码不在仓库里。现在这些输入位于 `src/`，`scripts/build-client.mjs` 通过脚本自身 URL 定位仓库根，不写机器绝对路径。直接运行该脚本或 `npm run build` 可重建；从另一个工作目录重建得到同样的 233076 字符客户端和完全相同的前版 SHA-256 `68164378940ce51f26e2b767d6fdb5273d9c8abbda72b96eec7e0ac426ffc34e`，`client.js` 没有已跟踪差异。运行时行为与 0.6.5 相同。
+
 **0.6.5 去掉输入框上方重复的 Goal 文本。** 原生 Goal 条现在是输入区状态行里唯一打印目标长文的地方；持续模式 dock 只保留自身标签、阶段、轮次、剩余时间和暂停/退出操作，运行中与已暂停不再渲染目标副本。`stalled` 仅显示恢复提示，`awaiting`、`resting`、`blocked` 保留原有的简短可操作引导。实机窗口现在是一条原生“进行中的目标 …”，下面接紧凑的“∞ 持续模式 进行中 第 5 轮 · 剩余 … 暂停 退出”。![去重后的 DSH 输入区实机截图](dock-dedup-0.6.5.png) 六阶段客户端回归在 0.6.4 的第一处重复目标断言失败，0.6.5 通过（`CLIENT SMOKE OK`）；截图在链接客户端重建后从运行中的桌面窗口用 CUA 捕获。
 
 **0.6.4 让恢复流程在暂时读不到 Goal 时仍保持韧性。** 启动或重试核对若读不到原来绑定的 Goal，开关保持开启，原绑定显示为 `stalled`，期限仍然生效。暂时不可读期间，插件从 1 秒开始退避重查，每次翻倍、最长 60 秒。同一个 Goal 恢复可读后，这次定时核对会自动重新接上，既不关闭开关，也不新建 Goal。若当前会话已有另一个非完成态 Goal，则接管它；若该 Goal 已完成，仍按 0.6.3 的方式释放绑定。回归覆盖单次读取缺失后的自动恢复、核对时发现新的 Goal、真实的延迟启动定时器，以及期限到点仍会结束 stalled 运行并清掉重试定时器。离线验收现为 **39 组 host、9 组 goal 与 client smoke 全通过**。一次完整重启已确认运行实例加载 0.6.2 版本包；0.6.3 与 0.6.4 都是 Host 侧离线通过的新版，需要下一次完整重启加载。
@@ -67,7 +69,7 @@
 - **Client** — client.js 是单个经典浏览器模块，通过 window.__ModuleLoader__.load 加载。活跃的 PowerModelCard 在 conversation.input.model 注册唯一一个 priority −1、id 为 codex-power-model 的槽位项，通过 ctx.modelDirectories.directoryFor(sessionId) 读取当前会话，并提交与 DSH 相同的 provider、model、reasoningEffort 选择。旧 options 槽位的滑杆注册未使用。
 - **其它槽位** — conversation.input.dock（id persistent-mode，order 20）和 settings.section（id codex-mode，order 45）。
 - **Host** — `index.js` 的 PersistentModeService 注册命令、工具、精简策略提示、同源 HTTP API 与计时器。插件创建/编辑 Goal 前调用 `clarifyGoalObjective()`，把完整当前请求及有限相关近期真实对话交给同会话路由模型，只把合法分析结果写入；有歧义提问，失败显示原因、保留 pending，绝不把原文当 Goal 或自动循环重试。会话记录与偏好保存为 DSH_HOME/persistent-mode/state.json（version 1，原子写）。HTTP 端点仍是 /persistent-mode/api/status?sessionId=、/toggle、/action、GET|POST /settings（写请求要求 x-persistent-mode 头）。
-- **构建来源** — 交付目录包含成品 client.js；本轮本地重建源在同级 _tmp_persistent_preview 目录，不随包发布。桌面 profile 使用链接安装，最终安装指向本目录。
+- **构建来源** — 交付目录同时包含成品 `client.js` 与重建输入。`src/` 保存客户端基础文件、电源卡 CSS、动效 CSS 和组件源；`scripts/build-client.mjs` 把原已核对的构建变换改为相对脚本自身 URL 定位仓库根。运行 `node scripts/build-client.mjs` 或 `npm run build` 即可，无需同级的 `_tmp_persistent_preview`。桌面 profile 使用链接安装，最终安装指向本目录。
 - **素材** — 官方演示动画保存在 docs/official-persistent-mode.mp4，拆帧在 docs/official-frames；插件渲染图与真实运行截图也在 docs。
 
 ## 验证
