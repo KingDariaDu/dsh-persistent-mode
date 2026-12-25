@@ -1,10 +1,10 @@
 /**
  * dsh-persistent-mode - browser half.
  *
- * Two composer views on top of the host half: a model-menu switch (role
- * "switch") that turns persistent mode on or off, and an input dock strip
- * that shows the active deadline / resting condition with pause, resume,
- * wake and exit actions. They talk to the host's small same-origin API.
+ * One model menu is the only persistent surface: its switch turns persistent
+ * mode on or off, and its Power picker footer carries the phase, deadline,
+ * resting condition and pause, resume, wake and exit actions. They talk to
+ * the host's small same-origin API.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-persistent-mode',
@@ -126,25 +126,7 @@ window.__ModuleLoader__.load({
       '.dsh-pm-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform 140ms ease}',
       '.dsh-pm-row[data-enabled=true] .dsh-pm-switch{background:#6C51E8}',
       '.dsh-pm-row[data-enabled=true] .dsh-pm-switch::after{transform:translateX(12px)}',
-      '.dsh-pm-dock{box-sizing:border-box;width:calc(100% - var(--dsh-composer-side-clearance) - var(--dsh-composer-side-clearance) - var(--dsh-composer-dock-inset) - var(--dsh-composer-dock-inset) - var(--dsh-composer-dock-inset) - var(--dsh-composer-dock-inset));margin:0 auto}',
-      '.dsh-pm-bar{position:relative;isolation:isolate;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;max-width:calc(var(--dsh-composer-card-max-width) - 4 * var(--dsh-composer-dock-inset));height:36px;margin:0 auto;padding:4px 5px 4px 12px;border:0;--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-md);box-shadow:var(--dsw-elevation-panel)}',
-      '.dsh-pm-bar::before{position:absolute;z-index:-1;inset:0;border-radius:inherit;background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);content:"";pointer-events:none}',
-      '.dsh-pm-bar .dsh-pm-glyph{width:20px;height:20px;border-radius:6px}',
-      '.dsh-pm-dock-label{flex:none;font-size:13px;line-height:24px;font-weight:500;color:var(--dsw-alias-label-primary)}',
-      '.dsh-pm-dock-phase{flex:none;font-size:11px;line-height:18px;padding:1px 7px;border-radius:999px;white-space:nowrap;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06))}',
-      '.dsh-pm-dock[data-phase=active] .dsh-pm-dock-phase{color:#1E6B3F;background:rgba(64,170,108,.16)}',
-      '.dsh-pm-dock[data-phase=resting] .dsh-pm-dock-phase{color:#1D5799;background:rgba(85,145,220,.16)}',
-      '.dsh-pm-dock[data-phase=paused] .dsh-pm-dock-phase,.dsh-pm-dock[data-phase=awaiting] .dsh-pm-dock-phase{color:#7A5514;background:rgba(214,158,58,.18)}',
-      '.dsh-pm-dock[data-phase=blocked] .dsh-pm-dock-phase,.dsh-pm-dock[data-phase=stalled] .dsh-pm-dock-phase{color:#9B2C3D;background:rgba(211,75,96,.16)}',
-      '.dsh-pm-dock-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary-dimmed)}',
-      '.dsh-pm-dock-meta{flex:0 1 auto;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
-      '.dsh-pm-error{flex:0 1 auto;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:20px;color:var(--dsw-alias-state-error-primary,#c33)}',
-      '.dsh-pm-actions{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}',
-      '.dsh-pm-btn{display:inline-flex;align-items:center;flex:none;height:26px;padding:0 8px;border:none;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:20px;white-space:nowrap;cursor:pointer;outline:none}',
-      '.dsh-pm-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06));color:var(--dsw-alias-label-primary)}',
-      '.dsh-pm-btn:focus-visible{box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.1))}',
-      '.dsh-pm-btn:disabled{opacity:.45;cursor:default}',
-      '@media (max-width:640px){.dsh-pm-dock-label,.dsh-pm-dock-meta{display:none}}',
+
     ].join('')
 
     function substitute(template, params) {
@@ -408,77 +390,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // ---- input dock strip --------------------------------------------------
 
-    function DockButton(props) {
-      const t = props.t
-      return h('button', {
-        type: 'button',
-        className: 'dsh-pm-btn',
-        disabled: props.disabled === true,
-        title: props.title,
-        'aria-label': props.title,
-        onClick: props.onClick,
-      }, t(props.labelKey))
-    }
-
-    function PersistentDock(props) {
-      const sessionId = props.pmSessionId || props.sessionId
-      const t = props.pmTranslate || fallbackTranslator()
-      useLocaleSubscription(props.pmLocale)
-      const { store, snapshot } = useSessionStore(sessionId)
-      const state = snapshot.state
-      const enabled = !!state && state.enabled === true
-      useSecondTick(enabled)
-      if (!state || !enabled) return null
-
-      const phase = state.phase
-      const busy = snapshot.busy === true
-      const now = Date.now()
-      const label = phaseLabel(t, phase)
-      const rest = state.rest
-      const metaParts = []
-      // The native Goal bar already owns the objective text. Keep this strip
-      // for mode state and actions only, so the same long paragraph is never
-      // printed twice above one composer.
-      let passage = null
-
-      if (phase === 'awaiting') {
-        passage = t('dock.awaiting')
-      } else if (phase === 'resting' && rest) {
-        passage = t('dock.resting', { reason: rest.reason })
-        metaParts.push(restCondition(rest, now, t))
-      } else if (phase === 'blocked') {
-        passage = t('dock.blocked')
-      } else if (phase === 'stalled') {
-        passage = t('dock.stalled')
-      } else if (phase === 'active' || phase === 'paused') {
-        if (state.roundsStarted !== null && state.roundsStarted !== undefined) metaParts.push(t('dock.rounds', { rounds: state.roundsStarted }))
-      }
-
-      if (phase !== 'awaiting' && Number.isFinite(state.remainingMs)) metaParts.push(t('dock.remaining', { time: formatDuration(state.remainingMs) }))
-      const meta = metaParts.join(' · ')
-      const detailTitle = [state.objective, t('dock.deadline', { time: localTime(state.deadlineAt) }), rest ? t('dock.restCondition', { condition: restCondition(rest, now, t) }) : ''].filter(Boolean).join('\n')
-      const errorText = snapshot.error ? t('error.action', { message: snapshot.error }) : (snapshot.status === 'unavailable' ? t('status.unavailable') : '')
-
-      const actions = []
-      if (phase === 'active') actions.push(h(DockButton, { key: 'pause', t, labelKey: 'action.pause', title: t('action.pauseTitle'), disabled: busy, onClick: () => { void store.action('pause') } }))
-      if (phase === 'resting') actions.push(h(DockButton, { key: 'wake', t, labelKey: 'action.wake', title: t('action.wakeTitle'), disabled: busy, onClick: () => { void store.action('wake') } }))
-      if (phase === 'paused' || phase === 'stalled' || phase === 'blocked') actions.push(h(DockButton, { key: 'resume', t, labelKey: 'action.resume', title: t('action.resumeTitle'), disabled: busy, onClick: () => { void store.action('resume') } }))
-      actions.push(h(DockButton, { key: 'stop', t, labelKey: 'action.stop', title: t('action.stopTitle'), disabled: busy, onClick: () => { void store.action('stop') } }))
-
-      return h('div', { className: 'dsh-pm-dock', 'data-phase': phase, 'data-persistent-mode-dock': 'true' },
-        h('div', { className: 'dsh-pm-bar' },
-          h('span', { className: 'dsh-pm-glyph', 'aria-hidden': 'true' }, h(InfinityMark)),
-          h('span', { className: 'dsh-pm-dock-label' }, t('dock.title')),
-          h('span', { className: 'dsh-pm-dock-phase' }, label),
-          passage ? h('span', { className: 'dsh-pm-dock-text', title: detailTitle }, passage) : null,
-          meta ? h('span', { className: 'dsh-pm-dock-meta', title: detailTitle }, meta) : null,
-          errorText ? h('span', { className: 'dsh-pm-error', role: 'alert', title: errorText }, errorText) : null,
-          h('span', { className: 'dsh-pm-actions' }, actions),
-        ),
-      )
-    }
 
     function effortChoices(reasoning, providerId) {
       if (!reasoning || !Array.isArray(reasoning.efforts) || reasoning.efforts.length === 0) return []
@@ -1062,16 +974,7 @@ window.__ModuleLoader__.load({
           }),
         }, CodexModePanel))
 
-        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-          name: 'conversation.input.dock',
-          id: 'persistent-mode',
-          order: 20,
-          inject: (sessionId) => ({
-            pmSessionId: sessionId,
-            pmTranslate: t,
-            pmLocale: ctx.locale,
-          }),
-        }, PersistentDock))
+
 
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',

@@ -120,3 +120,33 @@ body[data-ds-dark-theme] .dsh-pw-error{color:#ff969e}
 
 /* DSH v0.3 themes apply a global superellipse(1.5) corner-shape to every element. The official picker geometry was measured with ordinary circular corners; opt every plugin element back to round so the infinity button, dots, knob and pill track are not squared off. */
 .dsh-pw-root,.dsh-pw-root *,.dsh-pw-root *::before,.dsh-pw-root *::after,.dsh-pw-card,.dsh-pw-card *,.dsh-pw-card *::before,.dsh-pw-card *::after{corner-shape:round}
+
+/* Persistent mode has one home: the model picker that already owns ∞. */
+.dsh-pw-mode{--pw-mode-color:var(--pw-subtitle);--pw-mode-halo:transparent;display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding-top:13px;border-top:1px solid rgba(36,28,58,.11)}
+body[data-ds-dark-theme] .dsh-pw-mode{border-top-color:rgba(255,255,255,.11)}
+.dsh-pw-mode[data-phase="active"]{--pw-mode-color:#1b7b52;--pw-mode-halo:rgba(27,123,82,.13)}
+.dsh-pw-mode[data-phase="resting"]{--pw-mode-color:#2765b5;--pw-mode-halo:rgba(39,101,181,.13)}
+.dsh-pw-mode[data-phase="paused"],.dsh-pw-mode[data-phase="awaiting"]{--pw-mode-color:#9a5a08;--pw-mode-halo:rgba(154,90,8,.13)}
+.dsh-pw-mode[data-phase="blocked"],.dsh-pw-mode[data-phase="stalled"]{--pw-mode-color:#b43748;--pw-mode-halo:rgba(180,55,72,.13)}
+body[data-ds-dark-theme] .dsh-pw-mode[data-phase="active"]{--pw-mode-color:#72d6a3;--pw-mode-halo:rgba(114,214,163,.16)}
+body[data-ds-dark-theme] .dsh-pw-mode[data-phase="resting"]{--pw-mode-color:#8dbcff;--pw-mode-halo:rgba(141,188,255,.16)}
+body[data-ds-dark-theme] .dsh-pw-mode[data-phase="paused"],body[data-ds-dark-theme] .dsh-pw-mode[data-phase="awaiting"]{--pw-mode-color:#f0bd6d;--pw-mode-halo:rgba(240,189,109,.16)}
+body[data-ds-dark-theme] .dsh-pw-mode[data-phase="blocked"],body[data-ds-dark-theme] .dsh-pw-mode[data-phase="stalled"]{--pw-mode-color:#ff9099;--pw-mode-halo:rgba(255,144,153,.16)}
+.dsh-pw-mode-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
+.dsh-pw-mode-line{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.dsh-pw-mode-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--pw-mode-color);box-shadow:0 0 0 3px var(--pw-mode-halo)}
+.dsh-pw-mode-phase{flex:none;font-size:13px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--pw-mode-color)}
+.dsh-pw-mode-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:20px;font-weight:400;color:var(--pw-subtitle);font-variant-numeric:tabular-nums}
+.dsh-pw-mode-hint,.dsh-pw-mode-error{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:15px;font-size:12px;line-height:17px;color:var(--pw-subtitle)}
+.dsh-pw-mode-error{color:#c43b4b}
+body[data-ds-dark-theme] .dsh-pw-mode-error{color:#ff969e}
+.dsh-pw-mode-actions{display:flex;align-items:center;gap:6px;flex:none}
+.dsh-pw-mode-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 11px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--pw-subtitle);font:inherit;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap;cursor:pointer;outline:none}
+.dsh-pw-mode-btn:hover:not(:disabled){background:var(--pw-hover);color:var(--pw-text)}
+.dsh-pw-mode-btn.is-primary{border-color:rgba(36,28,58,.14);background:rgba(36,28,58,.055);color:var(--pw-text)}
+.dsh-pw-mode-btn.is-primary:hover:not(:disabled){border-color:rgba(36,28,58,.19);background:rgba(36,28,58,.09)}
+body[data-ds-dark-theme] .dsh-pw-mode-btn.is-primary{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.075)}
+body[data-ds-dark-theme] .dsh-pw-mode-btn.is-primary:hover:not(:disabled){border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.12)}
+.dsh-pw-mode-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}
+.dsh-pw-mode-btn:disabled{opacity:.45;cursor:default}
+@media (max-width:400px){.dsh-pw-mode{flex-wrap:wrap;gap:10px 12px}.dsh-pw-mode-copy{flex:1 1 100%}.dsh-pw-mode-actions{margin-left:auto}}

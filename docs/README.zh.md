@@ -1,5 +1,7 @@
 # dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
 
+**0.6.7 把持续模式收进现有电源卡，不再保留输入框上方的独立状态条。** 输入区上方只留下 DSH 原生 Goal 与 Timeline；只有卡片展开且 Persistent 开启时，滑杆下方才通过一根细线分出一条安静的页脚：语义色圆点与阶段、实时轮次和剩余时间、需要注意时的上下文提示，以及仅当前阶段有效的操作。页脚不重复目标正文。暂停、继续、立即唤醒和退出调用原同源 action API，busy 时禁用，错误内联显示并可重试；收起卡片即隐藏页脚，关闭 Persistent 即移除它。旧的 `conversation.input.dock` 组件、样式与注册已删除。六阶段交互、明暗渲染、窄屏尺寸与真实 DSH CUA 证据见[单面版页脚](MODE_FOOTER.zh.md)。
+
 **0.6.6 让客户端构建源随仓库保存。** `client.js` 以前由同级 `_tmp_persistent_preview` 目录中的四个输入生成，源码不在仓库里。现在这些输入位于 `src/`，`scripts/build-client.mjs` 通过脚本自身 URL 定位仓库根，不写机器绝对路径。直接运行该脚本或 `npm run build` 可重建；从另一个工作目录重建得到同样的 233076 字符客户端和完全相同的前版 SHA-256 `68164378940ce51f26e2b767d6fdb5273d9c8abbda72b96eec7e0ac426ffc34e`，`client.js` 没有已跟踪差异。运行时行为与 0.6.5 相同。
 
 **0.6.5 去掉输入框上方重复的 Goal 文本。** 原生 Goal 条现在是输入区状态行里唯一打印目标长文的地方；持续模式 dock 只保留自身标签、阶段、轮次、剩余时间和暂停/退出操作，运行中与已暂停不再渲染目标副本。`stalled` 仅显示恢复提示，`awaiting`、`resting`、`blocked` 保留原有的简短可操作引导。实机窗口现在是一条原生“进行中的目标 …”，下面接紧凑的“∞ 持续模式 进行中 第 5 轮 · 剩余 … 暂停 退出”。![去重后的 DSH 输入区实机截图](dock-dedup-0.6.5.png) 六阶段客户端回归在 0.6.4 的第一处重复目标断言失败，0.6.5 通过（`CLIENT SMOKE OK`）；截图在链接客户端重建后从运行中的桌面窗口用 CUA 捕获。
@@ -49,8 +51,8 @@
 - **∞ 不是装饰。** 点击会调用现有同源 persistent-mode API，作用于当前会话。没有 Goal 时开启会进入 awaiting；下一条真实人类消息先落盘为 pending，再在 session append 完成后创建原生 DSH Goal。已有 active/paused/blocked Goal 会被接管，active/disarmed 异步恢复。
 - **推理强度如实显示，也随时能改。** 普通调档都通过当前会话的 directory 选择。Persistent 开启时，兼容模型切换会显式带上当前 effort；不支持该档位的模型行禁用并说明原因。要换档时，拖动、点击、键盘、复位或闪电会先调用同一个 persistent-mode toggle，等它确实关闭，再用 directory.select 提交新档位；toggle 失败则不调档并显示错误。关闭 Persistent 后，普通换模型仍用目标模型的默认 effort。
 - **不会偷偷换模型。** 插件绝不把会话替换成示例里的另一个 provider 或模型。实时账号显示真实模型，模型调用仍由 DSH 按其正常权限和计费控制执行。
-- **长期运行引擎保持原样。** DSH 原生 Goal 轮次负责目标与 update_goal。插件负责期限（默认 24h，0.25–168）、轮次预算（默认 512，round-limit 自动 +512）、零模型 token 的持久化 Resting 及 OR 唤醒条件、/persistent 命令、persistent_rest / persistent_status 工具，以及 composer 上方的 dock（awaiting/running/resting/paused/stalled/blocked、暂停/继续/立即唤醒/退出、实时倒计时）。awaiting 路径避免重入并幂等重试。文件条件支持 exists、changed、contains、matches，故意不提供 shell watch。
-- **dock 与设置页继续可用。** 输入框上方只保留原生 Goal 条的目标正文；dock 只显示模式状态与操作，不再重复目标段落。设置 → Codex 模式保留单次时限、轮次预算、文件轮询默认值和选择器动效设置；旧的“启用 Faster–Smarter 滑杆”与“滑杆音效”开关已删除，因为它们不再描述也不再控制当前卡片。
+- **长期运行引擎保持原样。** DSH 原生 Goal 轮次负责目标与 update_goal。插件负责期限（默认 24h，0.25–168）、轮次预算（默认 512，round-limit 自动 +512）、零模型 token 的持久化 Resting 及 OR 唤醒条件、/persistent 命令、persistent_rest / persistent_status 工具，以及电源卡内的阶段页脚（awaiting/running/resting/paused/stalled/blocked、暂停/继续/立即唤醒/退出、实时倒计时）。awaiting 路径避免重入并幂等重试。文件条件支持 exists、changed、contains、matches，故意不提供 shell watch。
+- **持续状态收进卡片，设置页继续可用。** DSH 原生 Goal 与 Timeline 仍是输入框上方仅有的状态行；插件唯一的持续模式表面是展开的模型卡页脚。页脚只显示阶段、上下文引导和此刻有效的操作，不复制目标正文。设置 → Codex 模式保留单次时限、轮次预算、文件轮询默认值和选择器动效设置；旧的“启用 Faster–Smarter 滑杆”与“滑杆音效”开关已删除，因为它们不再描述也不再控制当前卡片。
 
 ## 目标梳理（Host）
 
@@ -67,17 +69,18 @@
 ## 架构、设置和文件
 
 - **Client** — client.js 是单个经典浏览器模块，通过 window.__ModuleLoader__.load 加载。活跃的 PowerModelCard 在 conversation.input.model 注册唯一一个 priority −1、id 为 codex-power-model 的槽位项，通过 ctx.modelDirectories.directoryFor(sessionId) 读取当前会话，并提交与 DSH 相同的 provider、model、reasoningEffort 选择。旧 options 槽位的滑杆注册未使用。
-- **其它槽位** — conversation.input.dock（id persistent-mode，order 20）和 settings.section（id codex-mode，order 45）。
+- **槽位与归属** — conversation.input.model 只注册一个 id 为 codex-power-model、priority −1 的选择器；settings.section（id codex-mode，order 45）继续存在。0.6.7 删除了旧 conversation.input.dock 注册、组件与样式。旧 options 槽位的滑杆注册未使用。
 - **Host** — `index.js` 的 PersistentModeService 注册命令、工具、精简策略提示、同源 HTTP API 与计时器。插件创建/编辑 Goal 前调用 `clarifyGoalObjective()`，把完整当前请求及有限相关近期真实对话交给同会话路由模型，只把合法分析结果写入；有歧义提问，失败显示原因、保留 pending，绝不把原文当 Goal 或自动循环重试。会话记录与偏好保存为 DSH_HOME/persistent-mode/state.json（version 1，原子写）。HTTP 端点仍是 /persistent-mode/api/status?sessionId=、/toggle、/action、GET|POST /settings（写请求要求 x-persistent-mode 头）。
 - **构建来源** — 交付目录同时包含成品 `client.js` 与重建输入。`src/` 保存客户端基础文件、电源卡 CSS、动效 CSS 和组件源；`scripts/build-client.mjs` 把原已核对的构建变换改为相对脚本自身 URL 定位仓库根。运行 `node scripts/build-client.mjs` 或 `npm run build` 即可，无需同级的 `_tmp_persistent_preview`。桌面 profile 使用链接安装，最终安装指向本目录。
 - **素材** — 官方演示动画保存在 docs/official-persistent-mode.mp4，拆帧在 docs/official-frames；插件渲染图与真实运行截图也在 docs。
 
 ## 验证
 
-- `node --check index.js` 与 `node --check client.js` 通过最终 0.6.0 构建。Client 由组件、基础 CSS 与 pw_motion CSS 重建；Host 包含上述目标梳理。
+- **0.6.7 单面版界面验收。** `node --check index.js`、`node --check client.js`、GOAL SMOKE（9 组）、HOST SMOKE（39 组）与 CLIENT SMOKE 全通过。页脚回归覆盖六个阶段、不重复目标、卡片关闭/Persistent 关闭/模型列表时不显示、busy 禁用、精确 action 请求、错误/alert/重试、退出卸载与清理。受控 Edge 渲染覆盖明暗主题及 1440 到 360 CSS px 的宽度；实机 CUA 确认输入框上方只有原生 Goal 与 Timeline、展开后恰一个整合页脚，Escape 后关闭且未改 active Goal。截图、实测尺寸与实机按钮未点击的边界见[单面版页脚](MODE_FOOTER.zh.md)。
+- `node --check index.js` 与 `node --check client.js` 通过最终 0.6.7 构建。Client 由组件、基础 CSS 与 pw_motion CSS 重建；Host 行为保持原样。
 - `node smoke.host.mjs`：**HOST SMOKE OK（39 组）**。真实 PersistentModeService 配合 fake prepared-LLM 离线覆盖控制器及目标分析：同会话同路由/最低 effort、整段请求加有限近期真实对话、隐私过滤、生成目标不含原文、缓存重试、显式创建/编辑幂等、非法输出/流错误/超时不回退、ready:false 提问不创建 Goal、失败后用户补充、编辑失败保留旧 Goal、迟到取消、恢复竞态不重复调用等。阻塞回归新增两组：保留开启与可见 blocked 状态、直接人类回复恢复同一 Goal，并确认重启后仍保留且期限到点仍会移除。Lead 独立复跑通过。
 - `node smoke.goal.mjs`：**GOAL SMOKE OK（9 组）**。覆盖提示词整段/片段规则、围栏或注释包裹 JSON、严格 ready 与目标长度校验、约束/验收/待问数量与去重、空占位省略、单行目标、ready:false 提问与已结构化前缀。离线不发模型或网络请求；Lead 独立复跑通过。
-- `node smoke.client.mjs`：**CLIENT SMOKE OK** — 仍覆盖官方单槽注册、主题 CSS 标记、悬停/激活语义、五档与键盘/复位、真实 toggle、提示到期、兼容模型切换、拖动先退出、指针/键盘提交、portal/dock/清理、设置页和「精简」回归。0.5.1 新增实测触发原点变量（夹具中为 `256px`、`230px`）、首次打开与前进/后退 `data-nav`、各方向已挂载的档位标签、错峰入场/退场时长、已注册渐变通道、拖动 250 ms 重定向和副标题/Persistent 节奏断言。两档端点夹具固定最终几何与状态：左端拖柄完整落在圆角轨道内，填充盒仍为全宽但裁剪到正常圆角帽且透明度为 0；右端镜像为完整揭示。指针在最左/最右端按下和拖动命中预期档位，pointer-cancel 恢复原选择。新增断言也固定 clip 揭示、第一档透明与 Persistent 覆盖为完整裁剪和透明度 1。性能钉住不变：普通 Extra High 必须 0 星点，CSS 不得含 `animation-play-state`，离开 Persistent 必须移除全部星点。0.6.0 的断言还要求注册的数值 `--pw-progress`、轨道上唯一的行内驱动、CSS 推导的拖柄位置与裁剪表达式、拖柄 `left` 与填充 `clip-path` 都没有直接过渡、固定宽度的填充、Persistent 的完整填充覆盖以及拖动时长为 250 ms。
+- `node smoke.client.mjs`：**CLIENT SMOKE OK** — 0.6.7 新增的单面版页脚断言见上；此前已覆盖的官方单槽注册、主题 CSS 标记、悬停/激活语义、五档与键盘/复位、真实 toggle、提示到期、兼容模型切换、拖动先退出、指针/键盘提交、portal/清理、设置页和「精简」回归。0.5.1 新增实测触发原点变量（夹具中为 `256px`、`230px`）、首次打开与前进/后退 `data-nav`、各方向已挂载的档位标签、错峰入场/退场时长、已注册渐变通道、拖动 250 ms 重定向和副标题/Persistent 节奏断言。两档端点夹具固定最终几何与状态：左端拖柄完整落在圆角轨道内，填充盒仍为全宽但裁剪到正常圆角帽且透明度为 0；右端镜像为完整揭示。指针在最左/最右端按下和拖动命中预期档位，pointer-cancel 恢复原选择。新增断言也固定 clip 揭示、第一档透明与 Persistent 覆盖为完整裁剪和透明度 1。性能钉住不变：普通 Extra High 必须 0 星点，CSS 不得含 `animation-play-state`，离开 Persistent 必须移除全部星点。0.6.0 的断言还要求注册的数值 `--pw-progress`、轨道上唯一的行内驱动、CSS 推导的拖柄位置与裁剪表达式、拖柄 `left` 与填充 `clip-path` 都没有直接过渡、固定宽度的填充、Persistent 的完整填充覆盖以及拖动时长为 250 ms。
 - 最终 0.6.0 构建在受控 Chromium 中暂停真实 CSS 动画/过渡，读取几何与时序。打开/关闭、标题与颜色通道的较早实测仍适用于未改动的规则；最后这轮共享驱动验证实际覆盖普通滑行、拖动、实时中途反向、回第一档、深色、Persistent 与「精简」。普通、拖动与反向的最大 |拖柄中心 − 填充揭示边界| 几何差为 0.01493、0.014742、0.015567 px；回程为 0.012898 px。相关夹具都只有轨道上的一个 `--pw-progress` 过渡，没有拖柄 `left` 或填充 `clip-path` 的直接过渡，填充盒保持 381 px。深色 Extra High 几何一致且为 0 星点；Persistent 保留 440 px 宽行、60 颗星与完整紫色填充；「精简」立即变化且两侧对齐、没有过渡。[共享驱动实测图](motion-shared-progress-0.6.0.png)是交付 CSS 在作者时间的采样。较早的真实 DSH 渲染器记录确认同类过渡与颜色通道在深色界面生效；最终这轮是安装链接 bundle 上的受控浏览器证据，不是新的实机录屏。
 - 无头 Chromium 也渲染 Extra High、刚激活提示态、提示结束回归模型名的稳定态、模型兼容列表和明暗主题。代表静止截图：[Extra High](dsh-extra-high-light.png)、[Persistent 提示](dsh-persistent-notice-light.png)、[提示结束后](dsh-persistent-settled-light.png)、[模型兼容列表](dsh-persistent-models-light.png)、[深色](dsh-persistent-dark.png)。
 - **0.5.1 的真实 DSH 实机验收（Chromium 152 / Electron 44；不含最终的裁剪实现）。** F5 获取了重建的链接客户端；运行中的 `dsh-persistent-mode-style` 节点为 142196 字符，含 rise/recede 关键帧、非对称淡入、注册的 `@property` 颜色通道、新标签延迟透明度及 250 ms 拖动重定向，旧的瞬移规则已不存在。关闭卡片时 0 星点、1 个芯片，只有 3 个无关 Host 动画。隐藏 DevTools 后真实点击打开普通 High 深色卡，0 星点；首个绘制采样 60 ms 时仍为 currentTime 0、透明度 0；下一独立样本 160 ms 时 alpha 已 .296 且仍在上浮；整条轨迹包含 30 个透明度在 0 和 1 之间的中间帧，到 currentTime 560 ms 以恒等变换稳定。这说明更长的 0.5 淡入在已加载桌面端仍真实可见，没有被首帧停顿吞掉。另一次同卡片的 DOM-only 时机探针中，High → Max 中途测得新/旧标题 alpha .403/.297、渐变已是中间混色；随后恢复了原始 class、样式与属性。最终实机状态：标题 High（alpha 1）、三颗 on 刻点、0 星点、standard 档、0 条运行中 transition，Escape 后恢复普通折叠芯片。未发送消息，未改变模型、effort 或 Persistent 偏好。[裁出的实机卡片](dsh-live-0.5.0.png)来自恢复后的状态。 这份实机记录属于 0.5.1；最终 0.5.2 的桌面源码复核被用户操作打断，未将其声称为实机证据。

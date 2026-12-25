@@ -102,3 +102,5 @@ body[data-ds-dark-theme] .dsh-pw-card[data-persistent="true"][data-idle-tier="ul
 .dsh-pw-mrow:active:not(:disabled){transform:scale(.985)}
 .dsh-pw-soft-enter{animation:dsh-pw-soft-in .34s var(--pw-out) both}
 @keyframes dsh-pw-soft-in{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.dsh-pw-mode-btn{transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .2s var(--pw-out)}
+.dsh-pw-mode-btn:active:not(:disabled){transform:scale(.97)}

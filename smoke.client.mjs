@@ -68,6 +68,18 @@ async function fetchStub(url, init = {}) {
     state.phase = state.enabled ? 'active' : 'off'
     return reply({ ok: true, state: structuredClone(state) })
   }
+  if (method === 'POST' && parsed.pathname === '/persistent-mode/api/action') {
+    assert.equal(init.headers['x-persistent-mode'], 'action')
+    assert.ok(body && typeof body.sessionId === 'string' && typeof body.action === 'string')
+    const state = states.get(body.sessionId)
+    assert.ok(state, 'the action targets a status fixture')
+    if (body.sessionId === 's-mode-error') throw new Error('Action rejected')
+    if (body.action === 'pause') state.phase = 'paused'
+    else if (body.action === 'wake' || body.action === 'resume') state.phase = 'active'
+    else if (body.action === 'stop') { state.enabled = false; state.phase = 'off' }
+    else assert.fail('unexpected persistent mode action ' + body.action)
+    return reply({ ok: true, state: structuredClone(state) })
+  }
   throw new Error('Unexpected fetch: ' + method + ' ' + url)
 }
 const flush = (ms = 25) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -312,13 +324,12 @@ assert.ok(dictionaries && dictionaries.zh && dictionaries.en, 'dictionaries are 
 
 const rowReg = registrations.find((item) => item.definition.name === 'conversation.input.model')
 const oldOptionsReg = registrations.find((item) => item.definition.name === 'conversation.input.model.options')
-const dockReg = registrations.find((item) => item.definition.name === 'conversation.input.dock')
 const settingsReg = registrations.find((item) => item.definition.name === 'settings.section')
-assert.ok(rowReg && dockReg && settingsReg, 'power model seat, dock and settings are registered')
+assert.ok(rowReg && settingsReg, 'power model seat and settings are registered')
+assert.equal(registrations.filter((item) => item.definition.name === 'conversation.input.dock').length, 0, 'the separate persistent dock is no longer registered')
 assert.equal(oldOptionsReg, undefined, 'the old in-menu slider registration is removed')
 assert.equal(rowReg.definition.id, 'codex-power-model')
 assert.equal(rowReg.definition.priority, -1)
-assert.equal(dockReg.definition.id, 'persistent-mode')
 assert.equal(settingsReg.definition.id, 'codex-mode')
 
 const input = rowReg.definition.inject('s-off')
@@ -343,6 +354,7 @@ let card = byClass(tree, 'dsh-pw-card')[0]
 assert.equal(card.props.style['--pw-origin-x'], '256px', 'opening origin is measured from the trigger centre, not a fixed card corner')
 assert.equal(card.props.style['--pw-origin-y'], '230px', 'vertical transform origin follows the trigger above the card')
 assert.equal(byClass(tree, 'dsh-pw-view--power')[0].props['data-nav'], undefined, 'first open relies on the contextual card spring instead of a navigation animation')
+assert.equal(byClass(tree, 'dsh-pw-mode').length, 0, 'a non-persistent picker has no persistent status footer')
 assert.ok(card, 'clicking the chip opens the power card')
 assert.equal(card.props['data-dsh-power-picker'], 'power')
 assert.equal(card.props['data-persistent'], 'false')
@@ -639,41 +651,138 @@ assert.equal(text(stree).includes('启用滑杆'), false)
 assert.equal(text(stree).includes('滑杆音效'), false)
 settingsView.dispose()
 
-// The native Goal bar already shows the objective. The persistent strip must
-// describe mode state and controls, never print the same long objective again.
-for (const phase of ['active', 'paused', 'stalled', 'resting', 'blocked', 'awaiting']) {
+// The previous input-dock strip is gone: the trigger and its picker own all
+// persistent UI. State, hints and controls live in one footer inside the picker.
+assert.ok(!source.includes('PersistentDock') && !source.includes('data-persistent-mode-dock') && !source.includes('dsh-pm-dock'), 'generated client contains no legacy dock surface')
+assert.ok(!styleNode.textContent.includes('.dsh-pm-dock{') && !styleNode.textContent.includes('.dsh-pm-actions{'), 'legacy dock styles are not shipped')
+for (const marker of [
+  '.dsh-pw-mode{--pw-mode-color:var(--pw-subtitle);--pw-mode-halo:transparent;display:flex;',
+  '.dsh-pw-mode[data-phase="active"]{--pw-mode-color:#1b7b52;--pw-mode-halo:rgba(27,123,82,.13)}',
+  'body[data-ds-dark-theme] .dsh-pw-mode[data-phase="active"]{--pw-mode-color:#72d6a3;',
+  '.dsh-pw-mode-btn.is-primary{',
+  '.dsh-pw-mode-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}',
+  '.dsh-pw-mode-btn:disabled{opacity:.45;cursor:default}',
+  '@media (max-width:400px){.dsh-pw-mode{flex-wrap:wrap;',
+  '.dsh-pw-mode-copy{flex:1 1 100%}',
+  '.dsh-pw-mode-btn{transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .2s var(--pw-out)}',
+]) assert.ok(styleNode.textContent.includes(marker), 'integrated footer style: ' + marker)
+
+const modeCases = [
+  { phase: 'active', label: '进行中', actions: ['暂停', '退出'], primary: 'pause', hint: null },
+  { phase: 'paused', label: '已暂停', actions: ['继续', '退出'], primary: 'resume', hint: null },
+  { phase: 'awaiting', label: '等待目标', actions: ['退出'], primary: null, hint: '发送下一条消息，作为持续目标' },
+  { phase: 'resting', label: '等待唤醒', actions: ['立即唤醒', '退出'], primary: 'wake', hint: '等待原因：waiting for a fresh task' },
+  { phase: 'blocked', label: '已阻断', actions: ['继续', '退出'], primary: 'resume', hint: '目标已阻断' },
+  { phase: 'stalled', label: '需要恢复', actions: ['继续', '退出'], primary: 'resume', hint: '自动续跑未就绪' },
+]
+for (const modeCase of modeCases) {
+  const phase = modeCase.phase
+  const sid = 's-mode-' + phase
   const fixture = makeState(phase)
   if (phase === 'resting') fixture.rest = { waitForUser: true, reason: 'waiting for a fresh task' }
-  states.set('s-dock-' + phase, fixture)
-  const view = createHarness(dockReg.component, dockReg.definition.inject('s-dock-' + phase))
-  const dt = await settle(view)
-  const row = byClass(dt, 'dsh-pm-dock')[0]
-  assert.ok(row, phase + ' dock is rendered')
-  assert.equal(row.props['data-phase'], phase)
-  assert.ok(text(row).includes('持续模式'), phase + ' retains its persistent-mode label')
-  assert.ok(!text(row).includes(fixture.objective), phase + ' does not repeat the native Goal objective')
-  const passageNodes = byClass(row, 'dsh-pm-dock-text')
-  if (phase === 'active' || phase === 'paused') {
-    assert.equal(passageNodes.length, 0, phase + ' leaves the objective to the native Goal bar')
-  } else {
-    assert.equal(passageNodes.length, 1, phase + ' keeps its actionable status hint')
-    assert.ok(!text(passageNodes[0]).includes(fixture.objective), phase + ' hint does not repeat the objective')
+  states.set(sid, fixture)
+  const view = createHarness(rowReg.component, rowReg.definition.inject(sid))
+  let mt = await settle(view)
+  assert.equal(byClass(mt, 'dsh-pw-mode').length, 0, phase + ': picker is closed, so the footer is not mounted')
+  assert.equal(byClass(mt, 'dsh-pm-dock').length, 0, phase + ': no standalone dock exists')
+  byClass(mt, 'dsh-pw-chip')[0].props.onClick()
+  mt = await settle(view)
+  assert.equal(byClass(mt, 'dsh-pw-mode').length, 1, phase + ': opening the picker reveals exactly one status footer')
+  assert.equal(byClass(mt, 'dsh-pw-card')[0].props['data-persistent'], 'true')
+  const footer = byClass(mt, 'dsh-pw-mode')[0]
+  assert.equal(footer.props['data-dsh-persistent-status'], 'true')
+  assert.equal(footer.props['data-phase'], phase)
+  assert.equal(footer.props.role, 'group')
+  assert.ok(String(footer.props['aria-label']).includes('持续模式'), phase + ': footer is labelled for assistive tech')
+  assert.equal(byClass(footer, 'dsh-pw-mode-phase').length, 1)
+  assert.ok(text(byClass(footer, 'dsh-pw-mode-phase')[0]).includes(modeCase.label), phase + ': shows its phase label')
+  assert.ok(!text(footer).includes(fixture.objective), phase + ': native Goal still owns the visible objective')
+  assert.ok(!String(footer.props.title || '').includes(fixture.objective), phase + ': deliberate hover guidance never repeats the objective')
+  assert.ok(String(footer.props.title || '').includes('截止：'), phase + ': the details tooltip retains the deadline')
+  assert.equal(byClass(footer, 'dsh-pw-mode-dot').length, 1)
+  assert.equal(byClass(footer, 'dsh-pw-mode-dot')[0].props['aria-hidden'], 'true', phase + ': status colour is decorative, text carries the meaning')
+  assert.equal(byClass(footer, 'dsh-pw-mode-error').length, 0, phase + ': healthy state never renders an alert')
+  const buttons = byClass(footer, 'dsh-pw-mode-btn')
+  assert.deepEqual(buttons.map((node) => text(node)), modeCase.actions, phase + ': actions match the state')
+  assert.ok(buttons.every((node) => node.type === 'button' && node.props.type === 'button'), phase + ': actions are native buttons')
+  assert.ok(buttons.every((node) => String(node.props['aria-label'] || '').length > 0 && node.props['aria-label'] === node.props.title), phase + ': each short label has a descriptive accessible name and tooltip')
+  assert.ok(buttons.every((node) => node.props.disabled === false && node.props['aria-busy'] === undefined), phase + ': ready footer actions are available')
+  const primary = buttons.filter((node) => String(node.props.className).split(' ').includes('is-primary'))
+  if (modeCase.primary) {
+    assert.equal(primary.length, 1, phase + ': only the contextual continuation action is emphasised')
+    assert.equal(primary[0], buttons[0])
+  } else assert.equal(primary.length, 0, phase + ': nothing is emphasised when only Exit is available')
+  const hints = byClass(footer, 'dsh-pw-mode-hint')
+  if (modeCase.hint) {
+    assert.equal(hints.length, 1, phase + ': a single quiet actionable hint is present')
+    assert.ok(text(hints[0]).includes(modeCase.hint), phase + ': hint explains what happens next')
+    if (phase === 'resting') assert.equal(text(hints[0]), '等待原因：waiting for a fresh task', 'resting hint uses the compact reason label, not the deleted dock copy')
+  } else assert.equal(hints.length, 0, phase + ': active and paused do not add another paragraph')
+  const metas = byClass(footer, 'dsh-pw-mode-meta')
+  if (phase === 'awaiting') assert.equal(metas.length, 0, 'awaiting has no meaningless countdown')
+  else {
+    assert.equal(metas.length, 1, phase + ': compact metadata sits beside the phase')
+    assert.ok(text(metas[0]).includes('剩余'), phase + ': finite deadline stays visible without a separate dock')
+    if (phase === 'active' || phase === 'paused') assert.ok(text(metas[0]).includes('第 4 轮'), phase + ': round count stays visible')
   }
-  const actions = byClass(row, 'dsh-pm-btn').map((node) => text(node))
-  if (phase === 'active') {
-    assert.deepEqual(actions, ['暂停', '退出'])
-    assert.ok(text(row).includes('第 4 轮'), 'active dock keeps progress metadata')
-  } else if (phase === 'paused') {
-    assert.deepEqual(actions, ['继续', '退出'])
-  } else if (phase === 'resting') {
-    assert.ok(text(row).includes('waiting for a fresh task'), 'resting dock keeps its wake reason')
-    assert.deepEqual(actions, ['立即唤醒', '退出'])
-  } else if (phase === 'blocked' || phase === 'stalled') {
-    assert.ok(text(row).includes('点击「继续」'), phase + ' leaves the recovery hint and action available')
+  maybePreview('mode-' + phase, mt)
+  if (modeCase.primary) {
+    const actionCount = fetchCalls.filter((call) => call.method === 'POST' && call.path === '/persistent-mode/api/action').length
+    primary[0].props.onClick()
+    const busyTree = view.render()
+    const busyButtons = byClass(busyTree, 'dsh-pw-mode-btn')
+    assert.equal(busyButtons.length, buttons.length, phase + ': footer stays visible while the action is in flight')
+    assert.ok(busyButtons.every((node) => node.props.disabled === true), phase + ': the pending action locks all footer buttons')
+    await flush(40)
+    mt = await settle(view)
+    const actionCalls = fetchCalls.filter((call) => call.method === 'POST' && call.path === '/persistent-mode/api/action')
+    assert.equal(actionCalls.length, actionCount + 1, phase + ': click sends exactly one action')
+    assert.equal(actionCalls.at(-1).headers['x-persistent-mode'], 'action')
+    assert.deepEqual(actionCalls.at(-1).body, { sessionId: sid, action: modeCase.primary }, phase + ': the primary action maps to its host operation')
+    const after = byClass(mt, 'dsh-pw-mode')[0]
+    assert.ok(after, phase + ': footer remains after the state transition')
+    assert.ok(text(byClass(after, 'dsh-pw-mode-phase')[0]).includes(phase === 'active' ? '已暂停' : '进行中'), phase + ': footer reflects the new host state')
+    assert.ok(byClass(after, 'dsh-pw-mode-btn').every((node) => node.props.disabled === false), phase + ': controls re-enable when the request settles')
   }
   view.dispose()
 }
-assert.ok(styleNode.textContent.includes('.dsh-pm-actions{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}'), 'without a passage, actions stay right-aligned')
+
+states.set('s-mode-stop', makeState('active'))
+const stopView = createHarness(rowReg.component, rowReg.definition.inject('s-mode-stop'))
+let stopTree = await settle(stopView)
+byClass(stopTree, 'dsh-pw-chip')[0].props.onClick()
+stopTree = await settle(stopView)
+const stopButton = byClass(stopTree, 'dsh-pw-mode-btn').find((node) => text(node) === '退出')
+assert.ok(stopButton, 'Exit is available in the active footer')
+stopButton.props.onClick()
+assert.ok(byClass(stopView.render(), 'dsh-pw-mode-btn').every((node) => node.props.disabled === true), 'Exit also locks during its request')
+await flush(40)
+stopTree = await settle(stopView)
+assert.deepEqual(fetchCalls.filter((call) => call.path === '/persistent-mode/api/action').at(-1).body, { sessionId: 's-mode-stop', action: 'stop' }, 'Exit calls the stop action for this session')
+assert.equal(byClass(stopTree, 'dsh-pw-mode').length, 0, 'leaving persistent mode removes the footer')
+assert.equal(byClass(stopTree, 'dsh-pw-card').length, 1, 'the ordinary picker remains open after leaving persistent mode')
+assert.equal(byClass(stopTree, 'dsh-pw-card')[0].props['data-persistent'], 'false')
+assert.equal(byClass(stopTree, 'dsh-pm-dock').length, 0, 'Exit never resurrects the old dock')
+stopView.dispose()
+
+states.set('s-mode-error', makeState('active'))
+const errorView = createHarness(rowReg.component, rowReg.definition.inject('s-mode-error'))
+let errorTree = await settle(errorView)
+byClass(errorTree, 'dsh-pw-chip')[0].props.onClick()
+errorTree = await settle(errorView)
+byClass(errorTree, 'dsh-pw-mode-btn')[0].props.onClick()
+await flush(40)
+errorTree = await settle(errorView)
+const failedFooter = byClass(errorTree, 'dsh-pw-mode')[0]
+assert.ok(failedFooter, 'an action failure leaves the state footer mounted')
+const alerts = byClass(failedFooter, 'dsh-pw-mode-error')
+assert.equal(alerts.length, 1, 'an action failure surfaces as an alert')
+assert.equal(alerts[0].props.role, 'alert')
+assert.ok(text(alerts[0]).includes('操作失败：Action rejected'), 'the host error is kept verbatim inside the localized prefix')
+assert.ok(text(byClass(failedFooter, 'dsh-pw-mode-phase')[0]).includes('进行中'), 'failed pause does not pretend to pause the goal')
+assert.ok(byClass(failedFooter, 'dsh-pw-mode-btn').every((node) => node.props.disabled === false), 'a failed action restores its controls for retry')
+maybePreview('mode-error', errorTree)
+errorView.dispose()
 
 for (const cleanup of cleanups) cleanup()
 assert.equal(intervals.size, 0, 'all store intervals were released')

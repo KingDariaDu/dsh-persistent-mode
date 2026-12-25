@@ -11,7 +11,9 @@ once("    const React = require('react')\n    const h = React.createElement", " 
 once('    const ALL_CSS = CSS + CSS_EXTRA\n', '    const POWER_CSS = ' + JSON.stringify(css) + '\n    const ALL_CSS = CSS + CSS_EXTRA + POWER_CSS\n')
 once('    function noop() {}\n', comp + '\n    function noop() {}\n')
 const start = src.indexOf("        ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({")
-const end = src.indexOf("        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({", start)
+// The retired dock registration was removed from the canonical source. The
+// replacement now spans directly to the next slot registration (settings).
+const end = src.indexOf("        ctx.slots.inject('settings.section', () => ctx.slots.register({", start)
 if (start < 0 || end < 0) throw new Error('slot anchors missing')
 const slot = [
   "        ctx.slots.inject('conversation.input.model', () => ctx.slots.register({",

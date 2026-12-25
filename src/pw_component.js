@@ -21,6 +21,7 @@
         'power.check': '当前模型',
         'power.error.generic': '操作失败：{message}',
         'power.noReasoning': '此模型没有可调推理强度',
+        'power.mode.waitReason': '等待原因：{reason}',
       },
       en: {
         'power.loading': 'Loading model…',
@@ -44,6 +45,7 @@
         'power.check': 'Current model',
         'power.error.generic': 'Action failed: {message}',
         'power.noReasoning': 'This model has no adjustable reasoning effort',
+        'power.mode.waitReason': 'Reason: {reason}',
       },
     }
     Object.assign(DICTS.zh, POWER_DICTS.zh)
@@ -120,6 +122,68 @@
       return 'standard'
     }
 
+    // Persistent state lives in the model picker that already owns the ∞ switch.
+    // The footer is the only persistent surface: a quiet summary plus the actions.
+    function PowerPersistentFooter(props) {
+      const t = props.t
+      const state = props.state
+      const snapshot = props.snapshot || {}
+      if (!state || state.enabled !== true) return null
+      const phase = state.phase
+      const busy = snapshot.busy === true
+      const now = Date.now()
+      const rest = state.rest
+      const metaParts = []
+      let hint = ''
+
+      if (phase === 'awaiting') {
+        hint = t('dock.awaiting')
+      } else if (phase === 'resting' && rest) {
+        hint = t('power.mode.waitReason', { reason: rest.reason })
+        metaParts.push(restCondition(rest, now, t))
+      } else if (phase === 'blocked') {
+        hint = t('dock.blocked')
+      } else if (phase === 'stalled') {
+        hint = t('dock.stalled')
+      } else if (phase === 'active' || phase === 'paused') {
+        if (state.roundsStarted !== null && state.roundsStarted !== undefined) metaParts.push(t('dock.rounds', { rounds: state.roundsStarted }))
+      }
+
+      if (phase !== 'awaiting' && Number.isFinite(state.remainingMs)) metaParts.push(t('dock.remaining', { time: formatDuration(state.remainingMs) }))
+      const meta = metaParts.join(' · ')
+      const errorText = snapshot.error ? t('error.action', { message: snapshot.error }) : (snapshot.status === 'unavailable' ? t('status.unavailable') : '')
+      const detailTitle = [t('dock.deadline', { time: localTime(state.deadlineAt) }), rest ? t('dock.restCondition', { condition: restCondition(rest, now, t) }) : ''].filter(Boolean).join('\n')
+      const actions = []
+      const act = function (key, labelKey, titleKey, action, primary) {
+        const title = t(titleKey)
+        actions.push(h('button', {
+          key: key, type: 'button', className: 'dsh-pw-mode-btn' + (primary ? ' is-primary' : ''),
+          disabled: busy, title: title, 'aria-label': title,
+          onClick: function () { if (!busy && props.store && typeof props.store.action === 'function') void props.store.action(action) },
+        }, t(labelKey)))
+      }
+      if (phase === 'active') act('pause', 'action.pause', 'action.pauseTitle', 'pause', true)
+      if (phase === 'resting') act('wake', 'action.wake', 'action.wakeTitle', 'wake', true)
+      if (phase === 'paused' || phase === 'stalled' || phase === 'blocked') act('resume', 'action.resume', 'action.resumeTitle', 'resume', true)
+      act('stop', 'action.stop', 'action.stopTitle', 'stop', false)
+
+      return h('div', {
+        className: 'dsh-pw-mode', 'data-phase': phase, 'data-dsh-persistent-status': 'true',
+        role: 'group', 'aria-label': t('dock.title'), title: detailTitle || undefined,
+      },
+        h('div', { className: 'dsh-pw-mode-copy' },
+          h('div', { className: 'dsh-pw-mode-line' },
+            h('span', { className: 'dsh-pw-mode-dot', 'aria-hidden': 'true' }),
+            h('span', { className: 'dsh-pw-mode-phase' }, phaseLabel(t, phase)),
+            meta ? h('span', { className: 'dsh-pw-mode-meta' }, meta) : null
+          ),
+          hint ? h('div', { className: 'dsh-pw-mode-hint', title: hint }, hint) : null,
+          errorText ? h('div', { className: 'dsh-pw-mode-error', role: 'alert' }, errorText) : null
+        ),
+        h('div', { className: 'dsh-pw-mode-actions' }, actions)
+      )
+    }
+
     function PowerModelCard(props) {
       const t = props.pwTranslate || fallbackTranslator()
       useLocaleSubscription(props.pwLocale)
@@ -184,6 +248,7 @@
       const persistent = !!(pmSnapshot.state && pmSnapshot.state.enabled === true)
       const phase = pmSnapshot.state ? pmSnapshot.state.phase : 'off'
       const persistentBusy = pmSnapshot.busy === true
+      useSecondTick(persistent)
       const directoryPending = state.pending !== null && state.pending !== undefined
       const effortLocked = props.locked === true || busySelf || directoryPending || persistentBusy
       const modelChoiceBusy = props.locked === true || busySelf || directoryPending || persistentBusy
@@ -744,7 +809,8 @@
           row,
           (persistent && !hasSlider) ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter' }, t('power.noReasoning')) : null,
           failure ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter', role: 'alert' }, failure) : null
-          )
+          ),
+          persistent ? h(PowerPersistentFooter, { t: t, state: pmSnapshot.state, snapshot: pmSnapshot, store: pmStore }) : null
         )
       }
 
