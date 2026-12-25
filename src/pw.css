@@ -137,8 +137,8 @@ body[data-ds-dark-theme] .dsh-pw-mode[data-phase="blocked"],body[data-ds-dark-th
 .dsh-pw-mode-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--pw-mode-color);box-shadow:0 0 0 3px var(--pw-mode-halo)}
 .dsh-pw-mode-phase{flex:none;font-size:13px;line-height:20px;font-weight:600;letter-spacing:.01em;color:var(--pw-mode-color)}
 .dsh-pw-mode-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:20px;font-weight:400;color:var(--pw-subtitle);font-variant-numeric:tabular-nums}
-.dsh-pw-mode-hint,.dsh-pw-mode-error{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:15px;font-size:12px;line-height:17px;color:var(--pw-subtitle)}
-.dsh-pw-mode-error{color:#c43b4b}
+.dsh-pw-mode-hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:15px;font-size:12px;line-height:17px;color:var(--pw-subtitle)}
+.dsh-pw-mode-error{overflow-wrap:anywhere;padding-left:15px;font-size:12px;line-height:17px;color:#c43b4b}
 body[data-ds-dark-theme] .dsh-pw-mode-error{color:#ff969e}
 .dsh-pw-mode-actions{display:flex;align-items:center;gap:6px;flex:none}
 .dsh-pw-mode-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 11px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--pw-subtitle);font:inherit;font-size:12px;line-height:18px;font-weight:500;white-space:nowrap;cursor:pointer;outline:none}
@@ -149,4 +149,4 @@ body[data-ds-dark-theme] .dsh-pw-mode-btn.is-primary{border-color:rgba(255,255,2
 body[data-ds-dark-theme] .dsh-pw-mode-btn.is-primary:hover:not(:disabled){border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.12)}
 .dsh-pw-mode-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}
 .dsh-pw-mode-btn:disabled{opacity:.45;cursor:default}
-@media (max-width:400px){.dsh-pw-mode{flex-wrap:wrap;gap:10px 12px}.dsh-pw-mode-copy{flex:1 1 100%}.dsh-pw-mode-actions{margin-left:auto}}
+@media (max-width:416px){.dsh-pw-mode{flex-wrap:wrap;gap:10px 12px}.dsh-pw-mode-copy{flex:1 1 100%}.dsh-pw-mode-actions{margin-left:auto}}

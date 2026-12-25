@@ -152,14 +152,21 @@
       if (phase !== 'awaiting' && Number.isFinite(state.remainingMs)) metaParts.push(t('dock.remaining', { time: formatDuration(state.remainingMs) }))
       const meta = metaParts.join(' · ')
       const errorText = snapshot.error ? t('error.action', { message: snapshot.error }) : (snapshot.status === 'unavailable' ? t('status.unavailable') : '')
-      const detailTitle = [t('dock.deadline', { time: localTime(state.deadlineAt) }), rest ? t('dock.restCondition', { condition: restCondition(rest, now, t) }) : ''].filter(Boolean).join('\n')
+      const deadline = localTime(state.deadlineAt)
+      const detailTitle = [deadline ? t('dock.deadline', { time: deadline }) : '', rest ? t('dock.restCondition', { condition: restCondition(rest, now, t) }) : ''].filter(Boolean).join('\n')
       const actions = []
       const act = function (key, labelKey, titleKey, action, primary) {
         const title = t(titleKey)
+        const controlKey = primary ? 'primary' : key
         actions.push(h('button', {
-          key: key, type: 'button', className: 'dsh-pw-mode-btn' + (primary ? ' is-primary' : ''),
+          key: controlKey, ref: primary ? props.primaryRef : (key === 'stop' ? props.stopRef : undefined),
+          type: 'button', className: 'dsh-pw-mode-btn' + (primary ? ' is-primary' : ''),
           disabled: busy, title: title, 'aria-label': title,
-          onClick: function () { if (!busy && props.store && typeof props.store.action === 'function') void props.store.action(action) },
+          onClick: function (event) {
+            if (busy) return
+            if (typeof props.onActionFocus === 'function') props.onActionFocus(controlKey, event)
+            if (props.store && typeof props.store.action === 'function') void props.store.action(action)
+          },
         }, t(labelKey)))
       }
       if (phase === 'active') act('pause', 'action.pause', 'action.pauseTitle', 'pause', true)
@@ -178,7 +185,7 @@
             meta ? h('span', { className: 'dsh-pw-mode-meta' }, meta) : null
           ),
           hint ? h('div', { className: 'dsh-pw-mode-hint', title: hint }, hint) : null,
-          errorText ? h('div', { className: 'dsh-pw-mode-error', role: 'alert' }, errorText) : null
+          errorText ? h('div', { className: 'dsh-pw-mode-error', role: 'alert', title: errorText }, errorText) : null
         ),
         h('div', { className: 'dsh-pw-mode-actions' }, actions)
       )
@@ -204,6 +211,11 @@
       const triggerRef = React.useRef(null)
       const popRef = React.useRef(null)
       const trackRef = React.useRef(null)
+      const infRef = React.useRef(null)
+      const footerPrimaryRef = React.useRef(null)
+      const footerStopRef = React.useRef(null)
+      const footerFocusRef = React.useRef(null)
+      const footerWasBusyRef = React.useRef(false)
       const pointerRef = React.useRef(null)
       const closeTimer = React.useRef(null)
       const noticeTimer = React.useRef(null)
@@ -295,6 +307,26 @@
           if (noticeTimer.current) { clearTimeout(noticeTimer.current); noticeTimer.current = null }
         }
       }, [persistent])
+
+      // A busy footer button is disabled (and may be re-keyed as the phase changes),
+      // so browsers drop its focus while the action is in flight. Put keyboard focus
+      // back on the control that took the action once it settles. Exit removes the
+      // footer, so fall back to the picker's Persistent switch.
+      React.useEffect(function () {
+        const wasBusy = footerWasBusyRef.current
+        footerWasBusyRef.current = persistentBusy
+        const requested = footerFocusRef.current
+        if (!requested || !wasBusy || persistentBusy) return
+        footerFocusRef.current = null
+        if (!open) return
+        let target = null
+        if (persistent) target = requested === 'primary' ? footerPrimaryRef.current : footerStopRef.current
+        if (!target || target.disabled === true) target = infRef.current || popRef.current || triggerRef.current
+        if (!target || target.disabled === true || typeof target.focus !== 'function') return
+        try { target.focus({ preventScroll: true }) } catch (error) {
+          try { target.focus() } catch (ignored) {}
+        }
+      }, [persistentBusy, persistent, open])
 
 
       React.useEffect(function () {
@@ -727,6 +759,7 @@
             dragging && label ? h('span', { className: 'dsh-pw-dragtip' }, label) : null
           ),
           h('button', {
+            ref: infRef,
             type: 'button', className: 'dsh-pw-inf', 'data-active': persistent ? 'true' : 'false',
             'data-tip': 'Persistent', 'aria-label': t(persistent ? 'power.persistentDisable' : 'power.persistentEnable'),
             'aria-pressed': persistent ? 'true' : 'false', 'aria-busy': persistentBusy ? 'true' : undefined,
@@ -810,7 +843,14 @@
           (persistent && !hasSlider) ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter' }, t('power.noReasoning')) : null,
           failure ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter', role: 'alert' }, failure) : null
           ),
-          persistent ? h(PowerPersistentFooter, { t: t, state: pmSnapshot.state, snapshot: pmSnapshot, store: pmStore }) : null
+          persistent ? h(PowerPersistentFooter, {
+            t: t, state: pmSnapshot.state, snapshot: pmSnapshot, store: pmStore,
+            primaryRef: footerPrimaryRef, stopRef: footerStopRef,
+            onActionFocus: function (key, event) {
+              const button = event && event.currentTarget
+              if (button && typeof document !== 'undefined' && document.activeElement === button) footerFocusRef.current = key
+            },
+          }) : null
         )
       }
 

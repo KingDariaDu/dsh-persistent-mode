@@ -1,5 +1,7 @@
 # dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
 
+**0.6.8 加固 0.6.7 的单面版页脚，不改变它的位置与布局。** 操作等待期间掉落的键盘焦点会在结算后恢复：暂停/继续复用同一个主控件，失败回到可重试的主按钮，退出则交还给仍展开卡片里的 infinity 开关。错误全文换行不再裁切（title 保留完整消息）；窄屏换行断点与 400px 卡宽一致（视口 416px 起）；awaiting 不再带空「截止：」；下一次健康的状态轮询会清掉过期操作错误。源码、新增的 62 行客户端回归以及受控 Chromium 报告/截图记录在[单面版页脚](MODE_FOOTER.zh.md)。
+
 **0.6.7 把持续模式收进现有电源卡，不再保留输入框上方的独立状态条。** 输入区上方只留下 DSH 原生 Goal 与 Timeline；只有卡片展开且 Persistent 开启时，滑杆下方才通过一根细线分出一条安静的页脚：语义色圆点与阶段、实时轮次和剩余时间、需要注意时的上下文提示，以及仅当前阶段有效的操作。页脚不重复目标正文。暂停、继续、立即唤醒和退出调用原同源 action API，busy 时禁用，错误内联显示并可重试；收起卡片即隐藏页脚，关闭 Persistent 即移除它。旧的 `conversation.input.dock` 组件、样式与注册已删除。六阶段交互、明暗渲染、窄屏尺寸与真实 DSH CUA 证据见[单面版页脚](MODE_FOOTER.zh.md)。
 
 **0.6.6 让客户端构建源随仓库保存。** `client.js` 以前由同级 `_tmp_persistent_preview` 目录中的四个输入生成，源码不在仓库里。现在这些输入位于 `src/`，`scripts/build-client.mjs` 通过脚本自身 URL 定位仓库根，不写机器绝对路径。直接运行该脚本或 `npm run build` 可重建；从另一个工作目录重建得到同样的 233076 字符客户端和完全相同的前版 SHA-256 `68164378940ce51f26e2b767d6fdb5273d9c8abbda72b96eec7e0ac426ffc34e`，`client.js` 没有已跟踪差异。运行时行为与 0.6.5 相同。
@@ -76,6 +78,7 @@
 
 ## 验证
 
+- **0.6.8 交互加固。** 一次独立只读复查发现 0.6.7 页脚的五个缺口，现在各有回归与修复：等待中的 Pause/Resume 切换和失败后能恢复键盘焦点；错误全文换行，且在 `title` 保留原消息；416px 视口断点对应 400px 卡宽；awaiting 不再带空期限；健康轮询清掉过期 alert。`npm test`（9 组 goal、39 组 host、client smoke）、两条 `node --check` 与可重建构建均退出 0。重建客户端为 235089 字符 / 236803 字节，SHA-256 `ce89a658a2ddcd6dd656b2295e199765388f327fb9d36ef67d4bd3ac7f490139`。新 smoke 在 c3ec606 首个新标记处失败。受控 Edge/Chromium React harness 真实挂载成品模块并 mock 响应，确认了 busy 时 Chromium 确实丢焦点、同节点恢复、错误三行完整显示、轮询恢复及退出交还焦点；尺寸见[单面版页脚](MODE_FOOTER.zh.md)。这不是在实时 DSH 上再次点击操作，未触碰 active Goal。
 - **0.6.7 单面版界面验收。** `node --check index.js`、`node --check client.js`、GOAL SMOKE（9 组）、HOST SMOKE（39 组）与 CLIENT SMOKE 全通过。页脚回归覆盖六个阶段、不重复目标、卡片关闭/Persistent 关闭/模型列表时不显示、busy 禁用、精确 action 请求、错误/alert/重试、退出卸载与清理。受控 Edge 渲染覆盖明暗主题及 1440 到 360 CSS px 的宽度；实机 CUA 确认输入框上方只有原生 Goal 与 Timeline、展开后恰一个整合页脚，Escape 后关闭且未改 active Goal。截图、实测尺寸与实机按钮未点击的边界见[单面版页脚](MODE_FOOTER.zh.md)。
 - `node --check index.js` 与 `node --check client.js` 通过最终 0.6.7 构建。Client 由组件、基础 CSS 与 pw_motion CSS 重建；Host 行为保持原样。
 - `node smoke.host.mjs`：**HOST SMOKE OK（39 组）**。真实 PersistentModeService 配合 fake prepared-LLM 离线覆盖控制器及目标分析：同会话同路由/最低 effort、整段请求加有限近期真实对话、隐私过滤、生成目标不含原文、缓存重试、显式创建/编辑幂等、非法输出/流错误/超时不回退、ready:false 提问不创建 Goal、失败后用户补充、编辑失败保留旧 Goal、迟到取消、恢复竞态不重复调用等。阻塞回归新增两组：保留开启与可见 blocked 状态、直接人类回复恢复同一 Goal，并确认重启后仍保留且期限到点仍会移除。Lead 独立复跑通过。

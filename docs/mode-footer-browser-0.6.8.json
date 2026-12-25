@@ -1,0 +1,431 @@
+{
+  "generatedAt": "2026-12-25T17:19:27.784Z",
+  "browser": "Microsoft Edge / Chromium 159.0.4402.78",
+  "driver": "Playwright",
+  "react": "18.3.1 production UMD",
+  "source": "built client.js applied through the real module factory; mocked status/action responses with 220ms latency",
+  "viewport": "1440x1000, DPR 2; + responsive probes",
+  "widthReport": [
+    {
+      "viewport": 1440,
+      "card": {
+        "x": 300,
+        "y": 232,
+        "width": 512,
+        "height": 260,
+        "right": 812,
+        "bottom": 492
+      },
+      "footer": {
+        "x": 324,
+        "y": 420,
+        "width": 464,
+        "height": 44,
+        "right": 788,
+        "bottom": 464
+      },
+      "copy": {
+        "x": 324,
+        "y": 439,
+        "width": 346,
+        "height": 20,
+        "right": 670,
+        "bottom": 459
+      },
+      "actions": {
+        "x": 686,
+        "y": 434,
+        "width": 102,
+        "height": 30,
+        "right": 788,
+        "bottom": 464
+      },
+      "flexWrap": "nowrap",
+      "wrapped": false,
+      "footerOverflowX": 0,
+      "fields": [
+        {
+          "cls": "dsh-pw-mode-meta",
+          "text": "第 13 轮 · 剩余 1:00:00",
+          "width": 128.484375,
+          "height": 20,
+          "clientWidth": 128,
+          "scrollWidth": 128,
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "viewport": 480,
+      "card": {
+        "x": 8,
+        "y": 232,
+        "width": 464,
+        "height": 260,
+        "right": 472,
+        "bottom": 492
+      },
+      "footer": {
+        "x": 32,
+        "y": 420,
+        "width": 416,
+        "height": 44,
+        "right": 448,
+        "bottom": 464
+      },
+      "copy": {
+        "x": 32,
+        "y": 439,
+        "width": 298,
+        "height": 20,
+        "right": 330,
+        "bottom": 459
+      },
+      "actions": {
+        "x": 346,
+        "y": 434,
+        "width": 102,
+        "height": 30,
+        "right": 448,
+        "bottom": 464
+      },
+      "flexWrap": "nowrap",
+      "wrapped": false,
+      "footerOverflowX": 0,
+      "fields": [
+        {
+          "cls": "dsh-pw-mode-meta",
+          "text": "第 13 轮 · 剩余 1:00:00",
+          "width": 128.484375,
+          "height": 20,
+          "clientWidth": 128,
+          "scrollWidth": 128,
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "viewport": 417,
+      "card": {
+        "x": 8,
+        "y": 232,
+        "width": 401,
+        "height": 260,
+        "right": 409,
+        "bottom": 492
+      },
+      "footer": {
+        "x": 32,
+        "y": 420,
+        "width": 353,
+        "height": 44,
+        "right": 385,
+        "bottom": 464
+      },
+      "copy": {
+        "x": 32,
+        "y": 439,
+        "width": 235,
+        "height": 20,
+        "right": 267,
+        "bottom": 459
+      },
+      "actions": {
+        "x": 283,
+        "y": 434,
+        "width": 102,
+        "height": 30,
+        "right": 385,
+        "bottom": 464
+      },
+      "flexWrap": "nowrap",
+      "wrapped": false,
+      "footerOverflowX": 0,
+      "fields": [
+        {
+          "cls": "dsh-pw-mode-meta",
+          "text": "第 13 轮 · 剩余 1:00:00",
+          "width": 128.484375,
+          "height": 20,
+          "clientWidth": 128,
+          "scrollWidth": 128,
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "viewport": 416,
+      "card": {
+        "x": 8,
+        "y": 232,
+        "width": 400,
+        "height": 290,
+        "right": 408,
+        "bottom": 522
+      },
+      "footer": {
+        "x": 32,
+        "y": 420,
+        "width": 352,
+        "height": 74,
+        "right": 384,
+        "bottom": 494
+      },
+      "copy": {
+        "x": 32,
+        "y": 434,
+        "width": 352,
+        "height": 20,
+        "right": 384,
+        "bottom": 454
+      },
+      "actions": {
+        "x": 282,
+        "y": 464,
+        "width": 102,
+        "height": 30,
+        "right": 384,
+        "bottom": 494
+      },
+      "flexWrap": "wrap",
+      "wrapped": true,
+      "footerOverflowX": 0,
+      "fields": [
+        {
+          "cls": "dsh-pw-mode-meta",
+          "text": "第 13 轮 · 剩余 1:00:00",
+          "width": 128.484375,
+          "height": 20,
+          "clientWidth": 128,
+          "scrollWidth": 128,
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "clipped": false
+        }
+      ]
+    },
+    {
+      "viewport": 360,
+      "card": {
+        "x": 8,
+        "y": 232,
+        "width": 344,
+        "height": 290,
+        "right": 352,
+        "bottom": 522
+      },
+      "footer": {
+        "x": 32,
+        "y": 420,
+        "width": 296,
+        "height": 74,
+        "right": 328,
+        "bottom": 494
+      },
+      "copy": {
+        "x": 32,
+        "y": 434,
+        "width": 296,
+        "height": 20,
+        "right": 328,
+        "bottom": 454
+      },
+      "actions": {
+        "x": 226,
+        "y": 464,
+        "width": 102,
+        "height": 30,
+        "right": 328,
+        "bottom": 494
+      },
+      "flexWrap": "wrap",
+      "wrapped": true,
+      "footerOverflowX": 0,
+      "fields": [
+        {
+          "cls": "dsh-pw-mode-meta",
+          "text": "第 13 轮 · 剩余 1:00:00",
+          "width": 128.484375,
+          "height": 20,
+          "clientWidth": 128,
+          "scrollWidth": 128,
+          "whiteSpace": "nowrap",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "clipped": false
+        }
+      ]
+    }
+  ],
+  "initial": {
+    "phase": "active",
+    "primary": "暂停",
+    "cardPersistent": "true",
+    "ariaBusy": null
+  },
+  "busyPause": {
+    "phase": "active",
+    "buttonDisabled": true,
+    "activeTag": "BODY",
+    "activeClass": "",
+    "focusInsideFooter": false,
+    "actionCount": 1
+  },
+  "paused": {
+    "phase": "paused",
+    "primary": "继续",
+    "activeIsPrimary": true,
+    "sameDomNode": true,
+    "marker": "original-dom-node",
+    "activeClass": "dsh-pw-mode-btn is-primary",
+    "focusVisible": true,
+    "actions": [
+      {
+        "sessionId": "s-browser",
+        "action": "pause"
+      }
+    ]
+  },
+  "resumed": {
+    "phase": "active",
+    "primary": "暂停",
+    "activeIsPrimary": true,
+    "sameDomNode": true,
+    "marker": "original-dom-node",
+    "focusVisible": true
+  },
+  "failed": {
+    "phase": "active",
+    "primary": "暂停",
+    "primaryEnabled": true,
+    "activeIsPrimary": true,
+    "sameDomNode": true,
+    "alertText": "操作失败：no current goal for this persistent session and the saved continuation request could not be accepted by the host",
+    "alertTitle": "操作失败：no current goal for this persistent session and the saved continuation request could not be accepted by the host",
+    "role": "alert",
+    "width": 346,
+    "height": 51,
+    "lineHeight": 17,
+    "whiteSpace": "normal",
+    "overflowWrap": "anywhere",
+    "textOverflow": "clip",
+    "scrollWidth": 346,
+    "clientWidth": 346,
+    "footerHeight": 88,
+    "alertFullyReadable": true
+  },
+  "recovered": {
+    "phase": "active",
+    "alerts": 0,
+    "statusGets": 2,
+    "activeClass": "dsh-pw-mode-btn is-primary",
+    "footerHeight": 44
+  },
+  "busyStop": {
+    "disabled": true,
+    "activeTag": "BUTTON",
+    "activeClass": "dsh-pw-mode-btn"
+  },
+  "afterExit": {
+    "footerGone": true,
+    "cardOpen": true,
+    "cardPersistent": "false",
+    "activeClass": "dsh-pw-inf",
+    "activeLabel": "启用 Persistent 模式",
+    "infinityPressed": "false",
+    "state": {
+      "enabled": false,
+      "phase": "off"
+    },
+    "actions": [
+      {
+        "sessionId": "s-browser",
+        "action": "pause"
+      },
+      {
+        "sessionId": "s-browser",
+        "action": "resume"
+      },
+      {
+        "sessionId": "s-browser",
+        "action": "pause"
+      },
+      {
+        "sessionId": "s-browser",
+        "action": "stop"
+      }
+    ],
+    "focusEvents": [
+      {
+        "type": "focusin",
+        "target": "dsh-pw-chip"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-chip"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-card"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-card"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-mode-btn is-primary"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-mode-btn"
+      },
+      {
+        "type": "focusout",
+        "target": "dsh-pw-mode-btn"
+      },
+      {
+        "type": "focusin",
+        "target": "dsh-pw-inf"
+      }
+    ]
+  }
+}

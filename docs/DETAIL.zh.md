@@ -1,4 +1,6 @@
-# dsh-persistent-mode 0.6.7 — DSH 中的官方 Persistent 选择器
+# dsh-persistent-mode 0.6.8 — DSH 中的官方 Persistent 选择器
+
+**0.6.8 通过真实交互动线复查加固单面版页脚。** 独立只读复查覆盖 0.6.7 的改动并提出五个可行动缺口，本次全部修复：（1）主按钮从「暂停」变「继续」时会换 key，且 Chromium 在 busy 禁用时会把焦点掉到 BODY；现在 Pause/Resume 共用稳定 key/ref `primary`，父组件在等待后的渲染结算时恢复焦点，失败回到可重试主按钮，成功退出则交给 infinity 开关。（2）完整主机错误原先被省略号裁切；现在错误文本任意位置可换行，并以 `title` 保留全文，只有单行普通提示保持省略。（3）窄屏断点改为视口 416px 起，对应卡宽不超过 400px。（4）awaiting 不再渲染空的期限 tooltip。（5）成功的状态刷新会清掉先前的 action 拒绝 alert。
 
 **0.6.7 把持续模式收进现有电源卡，不再保留输入框上方的独立状态条。** 输入区上方只留下 DSH 原生 Goal 与 Timeline；只有卡片展开且 Persistent 开启时，滑杆下方才通过一根细线分出一条安静的页脚：语义色圆点与阶段、实时轮次和剩余时间、需要注意时的上下文提示，以及仅当前阶段有效的操作。页脚不重复目标正文。暂停、继续、立即唤醒和退出调用原同源 action API，busy 时禁用，错误内联显示并可重试；收起卡片即隐藏页脚，关闭 Persistent 即移除它。旧的 `conversation.input.dock` 组件、样式与注册已删除。六阶段交互、明暗渲染、窄屏尺寸与真实 DSH CUA 证据见[单面版页脚](MODE_FOOTER.zh.md)。
 
@@ -72,6 +74,7 @@ Persistent 保持开启时，切换到兼容模型会保留当前 effort：插�
 
 ## 验证记录
 
+- **0.6.8 交互加固。** 升版后重跑全部通过：`npm test` → GOAL SMOKE OK（9 组）、HOST SMOKE OK（39 组）、CLIENT SMOKE OK；`node --check index.js`、`node --check client.js` 退出 0。仓库内构建重现 `client.js` 为 235089 字符 / 236803 字节，SHA-256 `ce89a658a2ddcd6dd656b2295e199765388f327fb9d36ef67d4bd3ac7f490139`；`git diff --check` 通过。`smoke.client.mjs` 新增 62 行、替换 5 行，覆盖真实 awaiting 空期限夹具、换行与 416px 断点的 CSS 标记、跨 busy 与响应稳定的主按钮 key/ref、成功/拒绝后的焦点恢复、退出焦点回落及健康轮询清除 alert。新 smoke 在父提交 c3ec606 的第一个新标记处退出 1。另用 Microsoft Edge / Chromium 159 + React 18.3.1 的受控 harness，经真实模块 factory 装载交付的 client.js，同源响应 mock 并延迟 220ms：键盘 Enter 暂停在 busy 时焦点确实落到 BODY，随后恢复到同一主 DOM 节点，标签为「继续」；拒绝请求完整显示三行错误（页脚 88px、整卡 304px），title 与全文一致，焦点回到暂停；调用一次成功轮询回调后 alert 消失，页脚回到 44px；退出关闭页脚，焦点落在 infinity 开关且 `aria-pressed="false"`。宽度实测：视口 417 → 卡 401 / 页脚单行 44px；416 → 卡 400 / 换行 74px；360 → 卡 344 / 换行 74px，均无水平溢出；480 维持单行，页脚 416px。报告与截图为 `mode-footer-browser-0.6.8.json`、`mode-footer-focus-0.6.8.png`、`mode-footer-error-wrap-0.6.8.png`。边界：对交付 bundle 的受控 Chromium 验证，主机时间/响应为 mock，不是在实时 DSH 再次点击 action，未触碰运行中的 Goal。详见[单面版页脚](MODE_FOOTER.zh.md)。
 - **0.6.7 单面版界面验收。** `node --check index.js`、`node --check client.js`、GOAL SMOKE（9 组）、HOST SMOKE（39 组）与 CLIENT SMOKE 全通过。页脚回归覆盖六个阶段、不重复目标、卡片关闭/Persistent 关闭/模型列表时不显示、busy 禁用、精确 action 请求、错误/alert/重试、退出卸载与清理。受控 Edge 渲染覆盖明暗主题及 1440 到 360 CSS px 的宽度；实机 CUA 确认输入框上方只有原生 Goal 与 Timeline、展开后恰一个整合页脚，Escape 后关闭且未改 active Goal。截图、实测尺寸与实机按钮未点击的边界见[单面版页脚](MODE_FOOTER.zh.md)。
 - **最终构建。** 0.6.7 的 `node --check index.js` 与 `node --check client.js` 通过。Client 由仓库内的组件、基础样式与动效样式重建；已安装的 bundle 链接到本目录。
 - **Host 与目标测试。** `node smoke.host.mjs`：**HOST SMOKE OK（39 组）**。真实 PersistentModeService 配合 fake prepared-LLM 离线覆盖 awaiting、pending 与 Goal 存储重试、auto-continue、Rest/唤醒、期限、HTTP、持久化；新增用例覆盖同 provider/model 与最低 effort、整段请求加有限真实对话、隐私过滤、分析产物不含原文、缓存重试、显式创建/编辑幂等、非法输出/流错误/超时不回退原文、ready:false 提问不建 Goal、失败后用户补充消息、显式编辑失败保留旧 Goal、迟到取消、恢复与进行中分析重叠不重复调用、上下文上限；并新增阻塞保留与恢复两组回归、重启持久化与期限边界。`node smoke.goal.mjs`：**GOAL SMOKE OK（9 组）**，覆盖提示规则、围栏 JSON、严格 ready 校验与长度限制、空占位省略、单行目标、ready:false 问题与已结构化前缀。离线不调用 provider；Lead 在收到报告后也独立重跑语法检查与两套测试，均 exit 0。

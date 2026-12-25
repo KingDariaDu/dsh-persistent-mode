@@ -233,7 +233,7 @@ window.__ModuleLoader__.load({
             headers: { accept: 'application/json' },
             cache: 'no-store',
           })
-          if (ticket === generation) setSnapshot({ status: 'ready', state: payload.state })
+          if (ticket === generation) setSnapshot({ status: 'ready', state: payload.state, error: null })
         } catch (error) {
           if (ticket === generation) setSnapshot({ status: 'unavailable' })
         } finally {

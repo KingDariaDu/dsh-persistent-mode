@@ -1,6 +1,6 @@
-# 把持续模式收进现有卡片：单面版页脚（0.6.7）
+# 把持续模式收进现有卡片：单面版页脚（0.6.7，0.6.8 加固交互）
 
-0.6.7 删除输入框上方的独立持续模式条。现在每个视觉表面只负责一件事：DSH 原生 Goal 负责目标正文，DSH Timeline 负责任务进度，现有模型卡负责 Persistent 开关、实时状态与操作。
+0.6.7 删除输入框上方的独立持续模式条。现在每个视觉表面只负责一件事：DSH 原生 Goal 负责目标正文，DSH Timeline 负责任务进度，现有模型卡负责 Persistent 开关、实时状态与操作。 0.6.8 保留这一个表面，并补上独立复查发现的交互缺口：操作后键盘焦点能跟随阶段变化，长错误完整换行，窄屏断点与 400px 卡宽一致，一次健康的状态轮询会清掉过期错误。
 
 | 表面 | 唯一职责 |
 | --- | --- |
@@ -34,14 +34,14 @@
 
 暂停/继续/唤醒是淡中性填充的主要药丸，放在最前；退出是更轻的幽灵按钮。颜色只表示阶段，不新增呼吸或循环动画；悬停、聚焦、按下反馈沿用按钮规则，并在用户选「精简」时移除过渡。
 
-操作发出后，store 的 busy 状态立即禁用两个按钮，阻止重复点击。成功后页脚保持挂载并显示返回的新阶段；退出将 enabled 置为 false，因此收起页脚但保留展开的卡片。操作被拒绝时保留原阶段，以内联 `操作失败：…`（role="alert"）显示原因，按钮恢复可用以便重试。页脚只调用原同源 `/persistent-mode/api/action`，传会话 id 与 `pause`、`resume`、`wake` 或 `stop`，没有另建动作通道。
+操作发出后，store 的 busy 状态立即禁用两个按钮并阻止重复请求。键盘用户按下暂停、继续、立即唤醒或退出时，如果等待中的请求让焦点掉出控件，结算后的渲染会把它恢复：暂停/继续始终复用同一个主要 React 控件，所以标签切换不会卸载原 DOM 节点或丢失焦点；操作失败则回到可重试的主按钮。成功退出会卸载页脚，并把焦点移到仍展开卡片里的 Persistent 开关。成功时页脚保持挂载并显示返回的新阶段；退出将 enabled 置为 false，因此收起页脚但保留展开的卡片。操作被拒绝时保留原阶段，以内联 `操作失败：…`（role="alert"，title 为同一完整文本）显示原因，按钮恢复可用以便重试。错误文本任意位置可换行，不再裁掉；只有单行提示仍以省略号收尾并保留 title。下一次成功的状态轮询会清除先前的 action 错误，主机恢复后不会留着过期 alert。页脚只调用原同源 `/persistent-mode/api/action`，传会话 id 与 `pause`、`resume`、`wake` 或 `stop`，没有另建动作通道。
 
 ## 排版、尺寸与无障碍
 
-- **安静层级：** 顶部细分隔线在浅色为主题墨色 11%，深色为白色 11%。阶段 13px/20px、字重 600；元数据 12px 等宽数字；辅助说明 12px/17px，超长省略并保留 title；按钮 12px/18px、高 30px、水平内边距 11px。根节点上间距 20px、线后上内边距 13px、两列间隔 16px。
-- **适配已有卡面：** 屏幕宽度充足时，active/paused 的整卡为 512×260 CSS px；有说明或错误为 512×270。页脚固定 464px 宽，普通 44px 高，有辅助说明 54px。明暗主题尺寸一致；元数据、提示和错误在桌面宽度无溢出。
-- **窄屏自然换行：** 卡宽不超过 400px 时，状态文案占满第一行，操作右对齐落到第二行。360px 下页脚宽 296px：active 高 74px、blocked 高 94px，无水平溢出，说明未被裁切。480px 仍保持单行（页脚 416px；文案 298px + 按钮 102px）。
-- **可访问语义：** 根节点为 `role="group"`，名称为「持续模式」；圆点装饰性 `aria-hidden`；阶段与元数据是活文本。每个操作都是原生 `type="button"`，可见文字与 title、aria-label 一致；错误用 alert。卡片的 Escape 关闭与卸载清理保持原样。
+- **安静层级：** 顶部细分隔线在浅色为主题墨色 11%，深色为白色 11%。阶段 13px/20px、字重 600；元数据 12px 等宽数字；辅助提示 12px/17px，超长省略并保留 title；错误按同一行高完整换行，不再裁切；按钮 12px/18px、高 30px、水平内边距 11px。根节点上间距 20px、线后上内边距 13px、两列间隔 16px。
+- **适配已有卡面：** 屏幕宽度充足时，active/paused 整卡为 512×260 CSS px，页脚高 44px；单行提示的页脚为 54px、整卡 270px。错误会随内容向下增长而不是裁掉：实测三行主机错误时页脚 88px、整卡 304px。该宽度下元数据、提示和错误都无水平溢出。
+- **窄屏自然换行：** 按卡宽 400px 起换行，即视口 ≤416px（卡宽为 `min(512px, 100vw − 16px)`）。Chromium 实测：视口 417→卡 401 / 页脚 353，保持单行高 44px；视口 416→卡 400 / 页脚 352，换行为 74px 高；视口 360→卡 344 / 页脚 296，换行为 74px 高。三者的水平溢出均为 0，active 元数据未被裁切。480px 时仍保持单行（卡 464px、页脚 416px：文案 298px + 按钮 102px）。
+- **可访问语义：** 根节点为 `role="group"`，名称为「持续模式」；圆点装饰性 `aria-hidden`；阶段与元数据是活文本。每个操作都是原生 `type="button"`，可见文字与 title、aria-label 一致；错误用 alert，title 带完整文本且不截断。请求忙碌结算后，焦点恢复到同一个主要 DOM 控件；失败时也回到启用重试的控件，成功退出则落到 Persistent 开关。卡片的 Escape 关闭与卸载清理保持原样。
 
 ## 视觉记录
 
@@ -60,7 +60,8 @@
 ## 实现与验收
 
 - `src/pw_component.js` 新增 `PowerPersistentFooter`；`PowerModelCard` 只在最终电源视图旁挂载它。`src/pw.css` 负责页脚几何、主题色与窄屏断点；`src/pw_motion.css` 只加按钮按压与悬停过渡。`src/client.v0.2.0.backup.js` 已删除旧 DockButton/PersistentDock 和 `conversation.input.dock` 注册，独立 dock 的声明与样式已不在成品 `client.js` 中。
-- `scripts/build-client.mjs` 的电源卡截取终点改到 `settings.section`（旧注册移除后原终点不存在）。成品 `client.js` 为 232911 字符、234625 字节（SHA-256 `137faa6a7fd86dbc976aa828ba84e48c412e158567d2812f97a1924f2fad28f1`），只来自仓库内输入。
-- 离线验收：`node --check index.js`、`node --check client.js`、`node smoke.goal.mjs`（9 组）、`node smoke.host.mjs`（39 组）、`node smoke.client.mjs` 全部通过。客户端回归断言旧 dock 源码/CSS 与槽位注册消失；关闭卡片、Persistent 关闭和模型列表视图均无页脚。六阶段分别验证唯一 group、本地化阶段、元数据、提示、截止时间、文字与 title 无目标副本、圆点语义、按钮文字/顺序/主按钮强调。另行验证 busy 禁用、精确 action 请求与阶段变化、退出卸载、错误 alert 与重试、卸载清理。
+- `scripts/build-client.mjs` 的电源卡截取终点改到 `settings.section`（旧注册移除后原终点不存在）。成品 `client.js` 为 235089 字符、236803 字节（SHA-256 `ce89a658a2ddcd6dd656b2295e199765388f327fb9d36ef67d4bd3ac7f490139`），只来自仓库内输入。
+- 离线验收：`node --check index.js`、`node --check client.js`、`node smoke.goal.mjs`（9 组）、`node smoke.host.mjs`（39 组）、`node smoke.client.mjs` 全部通过。客户端回归覆盖旧 dock 消失、页脚只在正确视图挂载、六阶段、标签、元数据、不重复目标、精确 action payload 与阶段变化；0.6.8 新断言要求 awaiting 的真实夹具（`deadlineAt:null`）没有空「截止：」提示、416px 断点与错误换行 CSS、跨阶段稳定的主按钮 key/ref、成功与失败后的焦点恢复、退出回落到 Persistent 开关，以及成功轮询清掉 action 错误 alert。
 - 实机验收：运行中的桌面窗口先显示输入框上方只剩原生 Goal 与 Timeline，模型芯片仍为 Persistent；展开卡片后，无障碍树恰有一个具截止说明的「持续模式」group，显示进行中、第 13 轮与剩余时间，并且恰好一个暂停、一个退出按钮。Escape 后模型芯片 expanded=false，原生 Goal 仍 active，持续偏好未动。真实按钮未在实机点击，因为会改变正在运行的工程 Goal；动作行为由离线 store 合约及 DOM 交互烟雾测试覆盖。
+- **0.6.8 受控真实浏览器验收。** 把成品 `client.js` 经真实模块 factory 装载，以 React 18.3.1 挂载到 Microsoft Edge / Chromium 159（Playwright）并操作真实界面。同源状态/action 响应使用 mock 并延迟 220ms；2500ms 状态轮询回调由测试直接调用。键盘 Enter 激活暂停时，busy 期间焦点确实掉到了 BODY；响应后焦点落在同一 DOM 节点上，标签已变为「继续」。再次 Enter 原位恢复运行；被拒绝的请求把焦点送回启用的「暂停」。长错误完整换成三行（行高 17px，文本 51px；页脚 88px），title 保留全文，无裁切、无水平溢出。成功状态轮询移除 alert，页脚高度回到 44px。键盘退出移除页脚，卡片保持展开，焦点落在 infinity 开关（`aria-pressed="false"`）。宽度实测见上一条。完整记录：[浏览器测量](mode-footer-browser-0.6.8.json)；截图：[聚焦中的继续](mode-footer-focus-0.6.8.png)、[完整换行的错误](mode-footer-error-wrap-0.6.8.png)。这是对交付 bundle 的受控 Chromium 验证，不是在运行中的 DSH 桌面再次点击 action；没有触碰正在进行的 Goal。
 - 未登录的网页探测只得到页面 401、猜测资源路径 404，因此不声明独立核对过运行中 bundle 的哈希。已在已运行的桌面窗口看到新界面，与重建后的链接文件一致；旧设计仅作为[修改前对照](dock-before-2x.png)保留。

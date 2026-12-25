@@ -662,7 +662,8 @@ for (const marker of [
   '.dsh-pw-mode-btn.is-primary{',
   '.dsh-pw-mode-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}',
   '.dsh-pw-mode-btn:disabled{opacity:.45;cursor:default}',
-  '@media (max-width:400px){.dsh-pw-mode{flex-wrap:wrap;',
+  '.dsh-pw-mode-error{overflow-wrap:anywhere;padding-left:15px;font-size:12px;line-height:17px;color:#c43b4b}',
+  '@media (max-width:416px){.dsh-pw-mode{flex-wrap:wrap;',
   '.dsh-pw-mode-copy{flex:1 1 100%}',
   '.dsh-pw-mode-btn{transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .2s var(--pw-out)}',
 ]) assert.ok(styleNode.textContent.includes(marker), 'integrated footer style: ' + marker)
@@ -679,6 +680,7 @@ for (const modeCase of modeCases) {
   const phase = modeCase.phase
   const sid = 's-mode-' + phase
   const fixture = makeState(phase)
+  if (phase === 'awaiting') { fixture.deadlineAt = null; fixture.remainingMs = null }
   if (phase === 'resting') fixture.rest = { waitForUser: true, reason: 'waiting for a fresh task' }
   states.set(sid, fixture)
   const view = createHarness(rowReg.component, rowReg.definition.inject(sid))
@@ -698,7 +700,8 @@ for (const modeCase of modeCases) {
   assert.ok(text(byClass(footer, 'dsh-pw-mode-phase')[0]).includes(modeCase.label), phase + ': shows its phase label')
   assert.ok(!text(footer).includes(fixture.objective), phase + ': native Goal still owns the visible objective')
   assert.ok(!String(footer.props.title || '').includes(fixture.objective), phase + ': deliberate hover guidance never repeats the objective')
-  assert.ok(String(footer.props.title || '').includes('截止：'), phase + ': the details tooltip retains the deadline')
+  if (phase === 'awaiting') assert.equal(footer.props.title, undefined, 'awaiting: no empty deadline tooltip is exposed')
+  else assert.ok(String(footer.props.title || '').includes('截止：'), phase + ': the details tooltip retains the deadline')
   assert.equal(byClass(footer, 'dsh-pw-mode-dot').length, 1)
   assert.equal(byClass(footer, 'dsh-pw-mode-dot')[0].props['aria-hidden'], 'true', phase + ': status colour is decorative, text carries the meaning')
   assert.equal(byClass(footer, 'dsh-pw-mode-error').length, 0, phase + ': healthy state never renders an alert')
@@ -711,6 +714,8 @@ for (const modeCase of modeCases) {
   if (modeCase.primary) {
     assert.equal(primary.length, 1, phase + ': only the contextual continuation action is emphasised')
     assert.equal(primary[0], buttons[0])
+    assert.equal(primary[0].props.key, 'primary', phase + ': the continuation control keeps one React identity across phase changes')
+    assert.ok(primary[0].props.ref && typeof primary[0].props.ref === 'object', phase + ': its focusable DOM node is reachable after the request')
   } else assert.equal(primary.length, 0, phase + ': nothing is emphasised when only Exit is available')
   const hints = byClass(footer, 'dsh-pw-mode-hint')
   if (modeCase.hint) {
@@ -728,11 +733,21 @@ for (const modeCase of modeCases) {
   maybePreview('mode-' + phase, mt)
   if (modeCase.primary) {
     const actionCount = fetchCalls.filter((call) => call.method === 'POST' && call.path === '/persistent-mode/api/action').length
-    primary[0].props.onClick()
+    let primaryDom = null
+    let focusedDom = null
+    if (phase === 'active') {
+      // Model Chromium: Enter focuses the native button, disabling it during the
+      // request drops focus to body, and the phase swaps Pause for Resume.
+      primaryDom = { disabled: false, focus() { focusedDom = this; documentStub.activeElement = this } }
+      primary[0].props.ref.current = primaryDom
+      documentStub.activeElement = primaryDom
+      primary[0].props.onClick({ currentTarget: primaryDom, detail: 0 })
+    } else primary[0].props.onClick()
     const busyTree = view.render()
     const busyButtons = byClass(busyTree, 'dsh-pw-mode-btn')
     assert.equal(busyButtons.length, buttons.length, phase + ': footer stays visible while the action is in flight')
     assert.ok(busyButtons.every((node) => node.props.disabled === true), phase + ': the pending action locks all footer buttons')
+    if (primaryDom) documentStub.activeElement = null
     await flush(40)
     mt = await settle(view)
     const actionCalls = fetchCalls.filter((call) => call.method === 'POST' && call.path === '/persistent-mode/api/action')
@@ -743,7 +758,15 @@ for (const modeCase of modeCases) {
     assert.ok(after, phase + ': footer remains after the state transition')
     assert.ok(text(byClass(after, 'dsh-pw-mode-phase')[0]).includes(phase === 'active' ? '已暂停' : '进行中'), phase + ': footer reflects the new host state')
     assert.ok(byClass(after, 'dsh-pw-mode-btn').every((node) => node.props.disabled === false), phase + ': controls re-enable when the request settles')
+    if (primaryDom) {
+      const nextPrimary = byClass(after, 'dsh-pw-mode-btn').find((node) => String(node.props.className).split(' ').includes('is-primary'))
+      assert.equal(nextPrimary.props.key, 'primary', 'the focused control is reconciled, not unmounted and remounted')
+      assert.strictEqual(nextPrimary.props.ref, primary[0].props.ref, 'the new phase keeps the same focus handle')
+      assert.equal(focusedDom, primaryDom, 'after Pause becomes Resume, focus returns to the live continuation button')
+      assert.equal(documentStub.activeElement, primaryDom, 'focus is back inside the dialog, not on document.body')
+    }
   }
+  if (phase === 'active') documentStub.activeElement = null
   view.dispose()
 }
 
@@ -754,8 +777,17 @@ byClass(stopTree, 'dsh-pw-chip')[0].props.onClick()
 stopTree = await settle(stopView)
 const stopButton = byClass(stopTree, 'dsh-pw-mode-btn').find((node) => text(node) === '退出')
 assert.ok(stopButton, 'Exit is available in the active footer')
-stopButton.props.onClick()
+const infButton = byClass(stopTree, 'dsh-pw-inf')[0]
+assert.ok(infButton && infButton.props.ref, 'the Persistent switch is reachable as the keyboard fallback')
+const stopDom = { disabled: false, focus() { stopFocused = this; documentStub.activeElement = this } }
+const infDom = { disabled: false, focus() { stopFocused = this; documentStub.activeElement = this } }
+let stopFocused = null
+stopButton.props.ref.current = stopDom
+infButton.props.ref.current = infDom
+documentStub.activeElement = stopDom
+stopButton.props.onClick({ currentTarget: stopDom, detail: 0 })
 assert.ok(byClass(stopView.render(), 'dsh-pw-mode-btn').every((node) => node.props.disabled === true), 'Exit also locks during its request')
+documentStub.activeElement = null
 await flush(40)
 stopTree = await settle(stopView)
 assert.deepEqual(fetchCalls.filter((call) => call.path === '/persistent-mode/api/action').at(-1).body, { sessionId: 's-mode-stop', action: 'stop' }, 'Exit calls the stop action for this session')
@@ -763,6 +795,9 @@ assert.equal(byClass(stopTree, 'dsh-pw-mode').length, 0, 'leaving persistent mod
 assert.equal(byClass(stopTree, 'dsh-pw-card').length, 1, 'the ordinary picker remains open after leaving persistent mode')
 assert.equal(byClass(stopTree, 'dsh-pw-card')[0].props['data-persistent'], 'false')
 assert.equal(byClass(stopTree, 'dsh-pm-dock').length, 0, 'Exit never resurrects the old dock')
+assert.equal(stopFocused, infDom, 'Exit removes its own button, so keyboard focus moves to the Persistent switch')
+assert.equal(documentStub.activeElement, infDom, 'focus stays inside the still-open picker after Exit')
+documentStub.activeElement = null
 stopView.dispose()
 
 states.set('s-mode-error', makeState('active'))
@@ -770,7 +805,14 @@ const errorView = createHarness(rowReg.component, rowReg.definition.inject('s-mo
 let errorTree = await settle(errorView)
 byClass(errorTree, 'dsh-pw-chip')[0].props.onClick()
 errorTree = await settle(errorView)
-byClass(errorTree, 'dsh-pw-mode-btn')[0].props.onClick()
+const failingPrimary = byClass(errorTree, 'dsh-pw-mode-btn')[0]
+let failureFocus = null
+const failingDom = { disabled: false, focus() { failureFocus = this; documentStub.activeElement = this } }
+failingPrimary.props.ref.current = failingDom
+documentStub.activeElement = failingDom
+failingPrimary.props.onClick({ currentTarget: failingDom, detail: 0 })
+assert.ok(byClass(errorView.render(), 'dsh-pw-mode-btn').every((node) => node.props.disabled === true), 'the failing request also locks during flight')
+documentStub.activeElement = null
 await flush(40)
 errorTree = await settle(errorView)
 const failedFooter = byClass(errorTree, 'dsh-pw-mode')[0]
@@ -780,8 +822,23 @@ assert.equal(alerts.length, 1, 'an action failure surfaces as an alert')
 assert.equal(alerts[0].props.role, 'alert')
 assert.ok(text(alerts[0]).includes('操作失败：Action rejected'), 'the host error is kept verbatim inside the localized prefix')
 assert.ok(text(byClass(failedFooter, 'dsh-pw-mode-phase')[0]).includes('进行中'), 'failed pause does not pretend to pause the goal')
+assert.equal(alerts[0].props.title, text(alerts[0]), 'the complete rejection is also exposed as the alert tooltip')
+assert.equal(failureFocus, failingDom, 'a failed action returns focus to the retry control')
+assert.equal(documentStub.activeElement, failingDom, 'a failed action does not strand keyboard focus on body')
 assert.ok(byClass(failedFooter, 'dsh-pw-mode-btn').every((node) => node.props.disabled === false), 'a failed action restores its controls for retry')
 maybePreview('mode-error', errorTree)
+const pollsBeforeRecovery = intervals.size
+const statusPoll = Array.from(intervals.values()).find((timer) => timer.ms === 2500)
+assert.ok(statusPoll, 'the session status poll is active while the picker stays open')
+const statusGetsBefore = fetchCalls.filter((call) => call.method === 'GET' && call.path === '/persistent-mode/api/status').length
+statusPoll.fn()
+await flush(60)
+errorTree = await settle(errorView)
+assert.equal(intervals.size, pollsBeforeRecovery, 'a recovered status poll does not replace the session timer')
+assert.equal(fetchCalls.filter((call) => call.method === 'GET' && call.path === '/persistent-mode/api/status').length, statusGetsBefore + 1, 'the real poll callback fetched fresh status')
+assert.equal(byClass(errorTree, 'dsh-pw-mode-error').length, 0, 'a successful status poll clears the stale action alert')
+assert.ok(text(byClass(errorTree, 'dsh-pw-mode-phase')[0]).includes('进行中'), 'the healthy refreshed state remains visible after the alert clears')
+documentStub.activeElement = null
 errorView.dispose()
 
 for (const cleanup of cleanups) cleanup()
