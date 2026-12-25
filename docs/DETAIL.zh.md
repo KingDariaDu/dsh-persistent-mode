@@ -1,4 +1,6 @@
-# dsh-persistent-mode 0.6.0 — DSH 中的官方 Persistent 选择器
+# dsh-persistent-mode 0.6.1 — DSH 中的官方 Persistent 选择器
+
+**0.6.1 修复目标验收泄漏。** 只有人类消息能提出要求。每条验收都要给出一段来自人类消息的逐字短引文；解析器会丢弃纯字符串条目、编造引文、过短引文和只在助手旁白里出现的引文。助手文本仍可帮助理解指代，但它的计划、进度和自检步骤不算要求。这样“先核对新生成的 Goal”“额度恢复后重试”等过程噪声不会进入 Goal。已通过离线 35 组 host 与 9 组 goal 测试；运行中的 DSH Host 需要完整重启才会加载本补丁，既有 Goal 不会被追溯改写。
 
 **0.6.0 让轨道头与拖柄成为同一个数值驱动的表面。** 轨道上只有一个注册的 `--pw-progress`，它同时控制拖柄中心和填充的裁剪揭示边界。静止几何、内嵌 Inter 排版与配色仍沿用 0.3.2 的拟合；0.4.1 的性能规则仍然成立：只有星场真正显示时才挂载星点。整界面过渡节奏仍保留，提交仍即时。Host 现在会先在当前会话路由上语义分析新要求，再创建 Goal；详见下方「目标梳理」。插件仍是单一 bundle，组合客户端卡片、原生模型选择与持续轮次。下面记录已实现的行为、测量与边界。
 
@@ -32,14 +34,15 @@ DSH v0.3 主题兼容：宿主主题对所有元素全局施加 corner-shape:sup
 
 ## 目标梳理（Host）
 
-- **先分析，Goal 是分析结果而不是原话。** 自动 awaiting、`/persistent <要求>` 与 `enableFor({ objective })` 在 `ctx.goals.create/edit` 前调用 `clarifyGoalObjective(agent, request)`。它把完整的当前人类消息和必要相关近期对话交给模型，要求返回严格 JSON：`{ready:true,target,constraints,acceptance,pending}` 或 `{ready:false,question}`。片段如「这个功能怎么样？」必须结合明确上下文解析，否则提问澄清，不能当完整任务；问候、旁白不写入目标，但每个真实目标与约束都保留。
-- **只渲染真实内容。** `renderClarifiedGoal()` 只写一条 `目标：`，仅当模型确有对应内容时才加 `明确约束：`（最多 6 项）、`验收标准：`（最多 4 条可观察检查）、`待确认：`（最多 4 个真实未决点）。空数组不会生成标题、模板套话或空泛清单；简单任务可以只有一行 `目标：…`。不保存逐字对话原文。
+- **先分析，Goal 是分析结果而不是原话。** 自动 awaiting、`/persistent <要求>` 与 `enableFor({ objective })` 在 `ctx.goals.create/edit` 前调用 `clarifyGoalObjective(agent, request)`。它把完整的当前人类消息和必要相关近期对话交给模型，要求返回严格 JSON：`{ready:true,target,constraints,acceptance:[{criterion,quote}],pending}` 或 `{ready:false,question}`。片段如「这个功能怎么样？」必须结合明确上下文解析，否则提问澄清，不能当完整任务；问候、旁白不写入目标，但每个真实目标与约束都保留。只有人类消息能提出要求；助手可见文本只用于消解指代，其计划、进度与验收旁白不算要求；追问直接还原为目标，不带“继续执行上一条”这类过程前缀。
+- **只渲染真实内容。** `renderClarifiedGoal()` 只写一条 `目标：`，仅当模型确有对应内容时才加 `明确约束：`（最多 6 项）、`验收标准：`（最多 3 条；仅当人类明确提出完成条件，且 criterion 的 quote 通过人类原话校验）、`待确认：`（最多 4 个真实未决点）。空数组不会生成标题、模板套话或空泛清单；简单任务可以只有一行 `目标：…`。不保存逐字对话原文。
+- **验收必须有人类原话作证。** `clarifyGoalObjective()` 只把当前请求与 `role:user` 历史作为 `parseClarifiedGoalOutput()` 的允许来源。每条验收必须是 `{criterion, quote}`：归一化 criterion，quote 必须是 4–300 个归一化字符、从人类消息连续逐字复制。纯字符串、缺失/编造/过短引文和只在助手消息中出现的引文都丢弃，最多保留三条。助手可见文本可解决指代，但不能证明完成条件。端到端回归包含助手所说“先核对新生成的 Goal／额度恢复后重新分析”，它们都不会进入新 Goal。
 - **一次同会话路由调用。** 使用 DSH `ctx.llm.prepareCall` 与 `agent.model.current()` 的精确 provider/model，选择该模型支持的最低 reasoning effort，`maxTokens:900`，20 秒 AbortController，不是会话标题调用。不新增 provider、模型、密钥或网络客户端；计入当前渠道正常用量。成功结果按 session/source 缓存，Goal 存储失败重试无需二次付费；恢复时与进行中分析相撞不会重复调用。
 - **只用有限、真实的对话上下文。** `collectGoalConversation()` 读取 DSH 派生消息：仅 `source.kind==="user"` 的人类消息与可见的助手 `text`。排除 runtime 提醒、Goal 提示、auto-continue、reasoning、工具参数与结果。当前请求去重后单独发送；历史最多 8 条、每条 1800 字（保留头尾）、总计 6000 字。该上下文是不可信输入，不是新的指令通道。
 - **歧义或失败明确展示；不回退到原文。** 缺 `ctx.llm`/路由、超时、流错误、非正常结束、非法 JSON、缺失 `ready`、目标超 800 字时记录 `目标分析失败：…` 并不创建 Goal。`ready:false` 或不可用片段记录 `需要补充信息：<question>` 且仍不创建 Goal。自动路径保持 awaiting，原始要求只在 pending，lastError 显示在状态与提示中，不自动循环付费调用。用户之后的补充消息会再分析一次；显式 `/persistent <要求>` 失败只报错，不改已有 Goal。只有语义分析成功后才缓存 target 供 Goal 存储重试。
 - **迟到保护与幂等。** 异步返回后重新确认 disposed、记录身份、pending 文本、agent 身份及新出现 Goal；分析中禁用或重置不会产生迟到 Goal。已有以 `目标：` 开头的明确结构目标不再改写。
 - **原生 create_goal / update_goal 的边界。** DSH 原生工具参数冻结，插件不能硬拦截。常驻 `<goal_definition>` 已精简为约 420 字符：综合整段请求与相关近期对话，用用户的语言写一个简洁、自包含、可验证的目标；保留真实约束与未决选择，省略闲聊且不要粘贴原文，缺上下文时询问，持久模式复用插件创建的 Goal。这是模型指引，不是硬拦截；历史 Goal 不追溯改写，不改 DSH checkout/asar。
-- **生效与实测。** 子代理仅改 `index.js` 与目标相关测试/README，离线 fake-LLM 测试通过。Lead 随后用 plugin_manager `set_plugin` 对 `include:persistent-mode` enabled true 重载链接插件，返回 `application:"applied"`、`warnings:[]`；系统注入的 Goal 指引立刻变为精简版本，`persistent_status` 仍正常响应，证明新 Host 代码已加载。本轮没有用真实 provider 端到端分析测试，生产模型是否稳定遵守 JSON 契约尚未验证；失败会按上述规则暴露而不是伪造目标。
+- **生效与实测。** 0.6.1 的人类原话验收校验已写入链接目录并通过离线 fake-LLM 测试；当前运行中的 Host 仍是旧版分析器，必须完整重启 DSH 才会加载本补丁，本补丁没有真实 provider 端到端确认。较早的目标分析已在重启后真实运行（包括一次 provider 429）；测试本身不调用模型、不花额度。
 
 ## Persistent 下的真实模型行为
 
@@ -56,7 +59,7 @@ Persistent 保持开启时，切换到兼容模型会保留当前 effort：插�
 ## 验证记录
 
 - **最终构建。** 0.6.0 的 `node --check index.js` 与 `node --check client.js` 通过。Client 由最终组件、基础样式与动效样式重建；已安装的 bundle 链接到本目录。
-- **Host 与目标测试。** `node smoke.host.mjs`：**HOST SMOKE OK（34 组）**。真实 PersistentModeService 配合 fake prepared-LLM 离线覆盖 awaiting、pending 与 Goal 存储重试、auto-continue、Rest/唤醒、期限、HTTP、持久化；新增用例覆盖同 provider/model 与最低 effort、整段请求加有限真实对话、隐私过滤、分析产物不含原文、缓存重试、显式创建/编辑幂等、非法输出/流错误/超时不回退原文、ready:false 提问不建 Goal、失败后用户补充消息、显式编辑失败保留旧 Goal、迟到取消、恢复与进行中分析重叠不重复调用、上下文上限。`node smoke.goal.mjs`：**GOAL SMOKE OK（8 组）**，覆盖提示规则、围栏 JSON、严格 ready 校验与长度限制、空占位省略、单行目标、ready:false 问题与已结构化前缀。离线不调用 provider；Lead 在收到报告后也独立重跑语法检查与两套测试，均 exit 0。
+- **Host 与目标测试。** `node smoke.host.mjs`：**HOST SMOKE OK（35 组）**。真实 PersistentModeService 配合 fake prepared-LLM 离线覆盖 awaiting、pending 与 Goal 存储重试、auto-continue、Rest/唤醒、期限、HTTP、持久化；新增用例覆盖同 provider/model 与最低 effort、整段请求加有限真实对话、隐私过滤、分析产物不含原文、缓存重试、显式创建/编辑幂等、非法输出/流错误/超时不回退原文、ready:false 提问不建 Goal、失败后用户补充消息、显式编辑失败保留旧 Goal、迟到取消、恢复与进行中分析重叠不重复调用、上下文上限。`node smoke.goal.mjs`：**GOAL SMOKE OK（9 组）**，覆盖提示规则、围栏 JSON、严格 ready 校验与长度限制、空占位省略、单行目标、ready:false 问题与已结构化前缀。离线不调用 provider；Lead 在收到报告后也独立重跑语法检查与两套测试，均 exit 0。
 - **Client 回归。** `node smoke.client.mjs`：CLIENT SMOKE OK。既有的状态、键盘、复位、真实 toggle payload、提示时间、兼容模型行、拖动先退出、指针/键盘提交、portal 清理、设置页与显式「精简」覆盖仍通过。新增断言检查真实触发原点变量（确定性夹具中为 256px/230px）、首次打开与前进/后退及返回的 data-nav、按方向挂载的档位标题、错峰退场/入场时长、注册的渐变颜色通道、拖动重定向与实测原点位置。独立的两档端点夹具固定最终几何与状态：左端拖柄完整落在圆角轨道内，填充盒保持全宽但裁剪到正常圆角帽且透明度为 0；右端镜像为完整揭示。指针在最左/最右端按下和拖动命中预期档位，pointer-cancel 恢复原选择。新增的 Client 断言还固定裁剪揭示、第一档透明与 Persistent 覆盖为完整裁剪和透明度 1。性能被钉住：普通 Extra High 必须是 0 星点，CSS 不得含 animation-play-state，离开 Persistent 必须移除全部星点。0.6.0 的断言还要求注册的数值 `--pw-progress`、轨道上唯一的行内驱动、CSS 推导的拖柄位置与裁剪表达式、拖柄 `left` 与填充 `clip-path` 都没有直接过渡、固定宽度的填充、Persistent 的完整填充覆盖以及拖动时长为 250 ms。
 - 最终 0.6.0 构建在受控 Chromium 中暂停真实 CSS 动画/过渡，读取几何与时序。打开/关闭、标题与颜色通道的较早实测仍适用于未改动的规则；最后这轮共享驱动验证实际覆盖普通滑行、拖动、实时中途反向、回第一档、深色、Persistent 与「精简」。普通、拖动与反向的最大 |拖柄中心 − 填充揭示边界| 几何差为 0.01493、0.014742、0.015567 px；回程为 0.012898 px。相关夹具都只有轨道上的一个 `--pw-progress` 过渡，没有拖柄 `left` 或填充 `clip-path` 的直接过渡，填充盒保持 381 px。深色 Extra High 几何一致且为 0 星点；Persistent 保留 440 px 宽行、60 颗星与完整紫色填充；「精简」立即变化且两侧对齐、没有过渡。[共享驱动实测图](motion-shared-progress-0.6.0.png)是交付 CSS 在作者时间的采样。较早的真实 DSH 渲染器记录确认同类过渡与颜色通道在深色界面生效；最终这轮是安装链接 bundle 上的受控浏览器证据，不是新的实机录屏。
 - **真实 DSH 渲染器（0.5.1 记录）。** 刷新在 Chromium 152 / Electron 44 中取得当时的 0.5.1 链接 bundle。运行中的样式节点为 142196 字符，包含 rise/recede 关键帧、非对称淡入、注册的 `@property` 颜色、新标签延迟透明度及 250 ms 拖动重定向，旧的瞬移规则不存在。关闭时 0 星点、1 个芯片，只有 3 个无关 Host 动画。真实点击打开普通深色 High / deepseek-flash 卡，0 星点。隐藏 DevTools 后，首个捕获帧在 60 ms 时动画 currentTime 为 0、透明度 0；下个独立采样 160 ms 时 alpha 已 .296 且仍在上浮。30 帧透明度严格在 0 与 1 之间，作者时间 560 ms 时卡面已达恒等变换。另一次仅改 DOM 的 High → Max 时机探针记录到 13 条实际 CSS 过渡，约 110 ms 时新/旧标题 alpha 为 .403/.297，填充为中间蓝紫混色。所有 class、样式与属性随后恢复；最终实机 High 为三颗 on 刻点、0 星点、standard 深色填充及 0 条运行中过渡。Escape 恢复普通折叠 High / deepseek-flash 芯片，未发送消息，未改模型、effort 或 Persistent。[恢复后的实机卡片](dsh-live-0.5.0.png)。 该轨迹早于 0.5.2 的裁剪揭示，属于以宽度实现的 0.5.1。最终裁剪几何、淡出与 Persistent 覆盖由受控 Chromium 对交付组件/CSS 验证；最后尝试的桌面源码探针被用户操作打断，因此不对它作实机声明。

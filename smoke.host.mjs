@@ -676,7 +676,7 @@ const parsed6 = {
   ready: true,
   target: '改造持久模式的目标创建：写入原生 Goal 前先分析需求，生成清晰、可验收的目标，而不是复制整段原文。',
   constraints: ['保留原始请求中的必须保留约束', '只使用当前会话渠道，不切换模型'],
-  acceptance: ['显式与自动创建路径都只写入经过分析的目标陈述', '回归测试通过并记录实际证据'],
+  acceptance: [],
   pending: [],
 }
 queueText('分析如下：\n' + JSON.stringify(parsed6))
@@ -743,7 +743,7 @@ const goal8 = goals.get(agent8)
 assert.equal(llmCalls.length - calls8, 1)
 assert.equal(goal8.objective, DEFAULT_GOAL)
 const goal8Id = goal8.id
-queueText(JSON.stringify({ ready: true, target: '把目标陈述改为明确的结果', constraints: ['只改 index.js'], acceptance: ['目标中不含对话性措辞'], pending: [] }))
+queueText(JSON.stringify({ ready: true, target: '把目标陈述改为明确的结果', constraints: ['只改 index.js'], acceptance: [], pending: [] }))
 result8 = await cmd3.handler({ agent: agent8, rawInput: ' 再改一下：只改 index.js，把目标说得更明确。' })
 assert.equal(result8.kind, 'success')
 assert.equal(llmCalls.length - calls8, 2)
@@ -889,7 +889,7 @@ agent13.session.deriveMessages = () => [
 await service3.setEnabled('s13', true)
 const calls13 = llmCalls.length
 const fragment13 = '这个功能怎么样？可以发布吗？'
-const resolved13 = { ready: true, target: '评估已实现的设置页导出按钮与导入兼容性，并判断能否发布。', constraints: ['保留现有导入功能'], acceptance: ['说明实际测试证据与发布判断'], pending: [] }
+const resolved13 = { ready: true, target: '评估已实现的设置页导出按钮与导入兼容性，并判断能否发布。', constraints: ['保留现有导入功能'], acceptance: [], pending: [] }
 queueText(JSON.stringify(resolved13))
 events.emit('session/event', { id: 's13' }, { type: 'user/message', data: { content: [{ type: 'text', text: fragment13 }], source: { kind: 'user' } } })
 await until(() => goals.get(agent13) && service3.stateFor('s13').phase === 'active', 'contextual fragment analyzed', 3000)
@@ -992,6 +992,37 @@ assert.ok(context17.some((m) => m.text.startsWith('最新历史消息')), 'lates
 assert.ok(!context17.some((m) => m.text.includes('最早历史消息')), 'oldest history is excluded by the budget')
 assert.ok(prompt17.length < 7500, 'auxiliary payload (request + bounded history + contract wrapper) stays small')
 ok('recent conversation sampling keeps the latest history within 8 messages, 1800 per message, 6000 total')
+
+// Regression: the assistant's own checks after an earlier request must not // leak into the next Goal's acceptance.
+const agent18 = addRouteAgent('s18')
+const request18 = '请让工程流程更轻量，改动必须可离线验证，同时兼容后续升级。'
+agent18.session.deriveMessages = () => [
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: request18 }] },
+  { role: 'assistant', content: [{ type: 'text', text: '下一步先核对系统本次生成的 Goal；额度恢复后重新分析，确认后再开始。' }] },
+  { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '继续刚才的新目标' }] },
+]
+const analysis18 = {
+  ready: true,
+  target: '让 DSH 工程流程更轻量并兼容后续升级。',
+  constraints: ['兼容后续升级'],
+  acceptance: [
+    { criterion: '改动可离线验证', quote: '改动必须可离线验证' },
+    { criterion: '先核对系统本次生成的 Goal', quote: '先核对系统本次生成的 Goal' },
+    { criterion: '额度恢复后重新分析', quote: '额度恢复后重新分析' },
+  ],
+  pending: [],
+}
+queueText(JSON.stringify(analysis18))
+await service3.setEnabled('s18', true)
+const calls18 = llmCalls.length
+events.emit('session/event', { id: 's18' }, { type: 'user/message', data: { content: [{ type: 'text', text: '继续刚才的新目标' }], source: { kind: 'user' } } })
+await until(() => goals.get(agent18) && service3.stateFor('s18').phase === 'active', 'grounded acceptance Goal', 3000)
+assert.equal(llmCalls.length - calls18, 1)
+const objective18 = goals.get(agent18).objective
+assert.equal(objective18, renderClarifiedGoal({ ...analysis18, acceptance: ['改动可离线验证'] }))
+assert.ok(objective18.includes('验收标准：\n- 改动可离线验证'))
+for (const leaked of ['先核对系统本次生成的 Goal', '额度恢复后重新分析', '确认后再开始']) assert.ok(!objective18.includes(leaked), 'assistant process narration must not become acceptance: ' + leaked)
+ok('end to end: only a criterion quoted verbatim by the human survives analysis; assistant checks are excluded')
 
 service3.dispose()
 await service3.writeChain
