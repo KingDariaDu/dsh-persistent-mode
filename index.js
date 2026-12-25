@@ -935,7 +935,13 @@ class PersistentModeService {
       return
     }
     if (goal.phase === 'blocked') {
-      if (rec.goalId === null || rec.goalId === goal.id) this.dropRecord(sessionId, goal.phase)
+      // A real blocker needs a human reply or an explicit Resume. It does not
+      // revoke the user's persistent switch. Keep the binding visible as blocked
+      // and leave the deadline armed; only the deadline/disable paths drop it.
+      if (rec.goalId === null || rec.goalId === goal.id) {
+        if (rec.rest) { rec.rest = null; this.clearRestTimers(sessionId) }
+        this.queueSave()
+      }
       return
     }
     this.adoptGoalId(sessionId, rec, goal.id)
@@ -1052,11 +1058,14 @@ class PersistentModeService {
 
   async resumeIfNeeded(agent, rec) {
     const goal = this.safeGoal(agent)
-    if (!goal || goal.phase === 'complete' || goal.phase === 'blocked') {
+    if (!goal || goal.phase === 'complete') {
       if (rec && rec.goalId === goal?.id && goal?.phase === 'complete') this.releaseCompletedGoal(agent.id, rec)
       return undefined
     }
     if (goal.phase === 'paused') return goal
+    // After a genuine blocker the next direct human reply is a fresh reason to
+    // try the same Goal again. Automatic plugin messages do not call this path.
+    if (goal.phase === 'blocked') return await this.resumeGoal(agent, goal)
     if (goal.phase === 'active' && goal.activation === 'armed') return goal
     return await this.resumeGoal(agent, goal)
   }
@@ -1240,9 +1249,13 @@ class PersistentModeService {
         await this.ctx.goals.resume(agent, { id: edited.id, revision: edited.revision })
       } catch (error) {
         const rec = this.records.get(sessionId)
-        if (rec) rec.lastError = 'round budget extension failed: ' + errorText(error)
+        if (rec) {
+          rec.lastError = 'round budget extension failed: ' + errorText(error)
+          this.queueSave()
+        }
         this.warn('could not extend round budget: ' + errorText(error))
-        this.dropRecord(sessionId, 'round-limit')
+        // Keep the blocked Goal and record. A later human reply or Resume may
+        // retry an extension that failed transiently; don't silently switch off.
       } finally {
         this.recoveringRoundLimit.delete(sessionId)
       }
@@ -1288,7 +1301,11 @@ class PersistentModeService {
     }
     if (!goal || goal.id !== rec.goalId) { this.dropRecord(sessionId, 'goal-missing'); return }
     if (goal.phase === 'complete') { this.releaseCompletedGoal(sessionId, rec); return }
-    if (goal.phase === 'blocked') { this.dropRecord(sessionId, goal.phase); return }
+    if (goal.phase === 'blocked') {
+      if (rec.rest) { rec.rest = null; this.clearRestTimers(sessionId); this.queueSave() }
+      this.scheduleDeadline(sessionId)
+      return
+    }
     if (goal.phase === 'paused') {
       if (rec.rest) { rec.rest = null; this.clearRestTimers(sessionId); this.queueSave() }
       this.scheduleDeadline(sessionId)

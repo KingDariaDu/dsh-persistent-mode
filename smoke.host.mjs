@@ -625,6 +625,37 @@ assert.equal(state.phase, 'active')
 assert.equal(state.wake.kind, 'manual')
 ok('persistent_rest/persistent_status tools and manual wake')
 
+// ---- native blocked Goal keeps the user's persistent switch ------------
+const blockedAgent = addAgent('s-blocked')
+assert.equal((await service.setEnabled('s-blocked', true)).phase, 'awaiting')
+const blockedGoal = goals.create(blockedAgent, { objective: '等待用户提供必要凭据后继续', maxGoalRounds: 8 })
+await until(() => service.stateFor('s-blocked').phase === 'active', 'blocked fixture active')
+const blockReason = { code: 'needs-user', message: 'Need a credential only the user can provide.' }
+goals.block(blockedAgent, { id: blockedGoal.id, revision: blockedGoal.revision }, blockReason)
+state = service.stateFor('s-blocked')
+assert.equal(state.enabled, true, 'blocked Goal must not silently turn persistent mode off')
+assert.equal(state.phase, 'blocked')
+assert.equal(state.goalId, blockedGoal.id)
+assert.equal(state.blockedReason.code, 'needs-user')
+assert.equal(state.deadlineAt > Date.now(), true, 'deadline continues to govern a blocked run')
+ok('a blocked Goal stays visible and keeps the persistent switch on')
+
+// A real human reply can resolve the blocker; it resumes the same Goal, while
+// an auto-continue prompt must never be used to do so.
+const blockedCreations = goals.createAttempts.filter(a => a.sessionId === 's-blocked').length
+events.emit('session/event', { id: 's-blocked' }, { type: 'user/message', data: {
+  content: [{ type: 'text', text: 'Here is the credential context; continue the same task.' }],
+  source: { kind: 'user' },
+} })
+await until(() => goals.get(blockedAgent).phase === 'active' && service.stateFor('s-blocked').phase === 'active', 'human reply resumes blocked Goal')
+assert.equal(goals.get(blockedAgent).id, blockedGoal.id, 'resumes the same Goal')
+assert.equal(goals.createAttempts.filter(a => a.sessionId === 's-blocked').length, blockedCreations, 'human reply does not create a replacement Goal')
+ok('a direct human reply resumes the blocked Goal instead of abandoning it')
+
+// Leave it blocked again so the restart test below checks startup restoration.
+goals.block(blockedAgent, { id: blockedGoal.id, revision: goals.get(blockedAgent).revision }, blockReason)
+assert.equal(service.stateFor('s-blocked').phase, 'blocked')
+
 // ---- persistence -----------------------------------------------------------
 await service.writeChain
 const saved = JSON.parse(readFileSync(join(process.env.DSH_HOME, 'persistent-mode', 'state.json'), 'utf8'))
@@ -657,6 +688,7 @@ writeFileSync(stateFile, JSON.stringify({ version: 1, sessions: {
   s5: { goalId: null, pending: 'Created before restart', rest: null, wake: null },
   's-awaiting': { goalId: null, pending: null, rest: null, wake: null },
   's-completed': { goalId: finishedBeforeId, pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
+  's-blocked': { goalId: blockedGoal.id, pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
 } }, null, 2))
 const service2 = new PersistentModeService(ctx, { deadlineHours: 24, maxGoalRounds: 8, restPollSeconds: 0.05 })
 await service2.start()
@@ -690,6 +722,16 @@ assert.equal(restored.sessions.s5.goalId, goals.get(existingAgent).id)
 assert.ok(restored.sessions['s-completed'], 'standby record survives a second save')
 assert.equal(restored.sessions['s-completed'].goalId, null)
 assert.equal(restored.sessions['s-awaiting'].goalId, null)
+assert.equal(service2.stateFor('s-blocked').enabled, true, 'blocked record survives host restart')
+assert.equal(service2.stateFor('s-blocked').phase, 'blocked')
+assert.equal(service2.stateFor('s-blocked').goalId, blockedGoal.id)
+assert.equal(goals.get(blockedAgent).phase, 'blocked', 'restoring a blocked run does not auto-resume without fresh input')
+events.emit('session/event', { id: 's-blocked' }, { type: 'user/message', data: {
+  content: [{ type: 'text', text: 'The blocker is resolved now; please continue.' }], source: { kind: 'user' },
+} })
+await until(() => goals.get(blockedAgent).phase === 'active' && service2.stateFor('s-blocked').phase === 'active', 'restored blocked Goal resumes from human reply')
+assert.equal(goals.get(blockedAgent).id, blockedGoal.id)
+assert.equal(goals.createAttempts.filter(a => a.sessionId === 's-blocked').length, blockedCreations)
 ok('completed Goal stays enabled awaiting across restart without a new Goal')
 service2.dispose()
 await service2.writeChain
