@@ -558,15 +558,24 @@ assert.equal(service.stateFor('s1').enabled, false)
 assert.equal(goals.get(agent).phase, 'paused')
 ok('re-enable resumes a blocked goal; disable pauses it and drops the record')
 
-// ---- completion drops the record -----------------------------------------
+// ---- completion ends the run, not the user's persistent switch -----------
 state = await service.setEnabled('s1', true)
 assert.equal(state.phase, 'active')
+const beforeCompleteCreations = goals.createdGoals.filter(g => g.sessionId === 's1').length
+const completedGoal = goals.get(agent)
 goals.finish(agent)
 state = service.stateFor('s1')
-assert.equal(state.enabled, false); assert.equal(state.phase, 'off')
+assert.equal(state.enabled, true); assert.equal(state.phase, 'awaiting')
+assert.equal(state.goalId, null); assert.equal(state.objective, null)
 assert.equal(state.lastStop.reason, 'complete')
-assert.equal(service.promptFor('s1'), '')
-ok('completed goal turns persistent mode off')
+assert.equal(goals.get(agent).id, completedGoal.id); assert.equal(goals.get(agent).phase, 'complete')
+assert.match(service.promptFor('s1'), /No Goal exists yet/)
+await service.writeChain
+let completionSaved = JSON.parse(readFileSync(join(process.env.DSH_HOME, 'persistent-mode', 'state.json'), 'utf8'))
+assert.ok(completionSaved.sessions.s1, 'completed run keeps its persistent record')
+assert.equal(completionSaved.sessions.s1.goalId, null)
+assert.equal(goals.createdGoals.filter(g => g.sessionId === 's1').length, beforeCompleteCreations, 'completion alone creates no replacement Goal')
+ok('completed goal ends its run while persistent mode stays enabled awaiting the next request')
 
 // ---- command handler ------------------------------------------------------
 const cmd = commands.get('persistent')
@@ -638,15 +647,31 @@ await service.writeChain
 const recoverAgent = addAgent('s4')
 const existingAgent = addAgent('s5')
 goals.create(existingAgent, { objective: 'Created before restart', maxGoalRounds: 8 })
+const finishedBeforeRestart = addAgent('s-completed')
+const finishedBeforeId = goals.create(finishedBeforeRestart, { objective: '已经在重启前完成的目标', maxGoalRounds: 8 }).id
+goals.finish(finishedBeforeRestart)
+const creationsBeforeRestart = goals.createAttempts.filter(a => a.sessionId === 's-completed').length
 const stateFile = join(process.env.DSH_HOME, 'persistent-mode', 'state.json')
 writeFileSync(stateFile, JSON.stringify({ version: 1, sessions: {
   s4: { goalId: null, pending: 'Restored pending objective', rest: null, wake: null },
   s5: { goalId: null, pending: 'Created before restart', rest: null, wake: null },
+  's-awaiting': { goalId: null, pending: null, rest: null, wake: null },
+  's-completed': { goalId: finishedBeforeId, pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
 } }, null, 2))
 const service2 = new PersistentModeService(ctx, { deadlineHours: 24, maxGoalRounds: 8, restPollSeconds: 0.05 })
 await service2.start()
 assert.equal(service2.stateFor('s4').phase, 'awaiting')
 assert.equal(service2.stateFor('s4').pending, 'Restored pending objective')
+assert.equal(service2.stateFor('s-awaiting').enabled, true)
+assert.equal(service2.stateFor('s-awaiting').phase, 'awaiting')
+assert.equal(service2.stateFor('s-completed').enabled, true)
+assert.equal(service2.stateFor('s-completed').phase, 'awaiting', 'a persisted completed Goal reads as awaiting, not off')
+await until(() => service2.stateFor('s-completed').goalId === null, 'completed legacy record released after restart', 3000)
+assert.equal(goals.get(finishedBeforeRestart).id, finishedBeforeId, 'released record leaves the completed native Goal intact')
+assert.equal(goals.get(finishedBeforeRestart).phase, 'complete')
+assert.equal(goals.createAttempts.filter(a => a.sessionId === 's-completed').length, creationsBeforeRestart, 'restart completion recovery creates no new Goal')
+assert.equal(goals.createAttempts.filter(a => a.sessionId === 's-awaiting').length, 0, 'standby creates no new Goal')
+assert.match(service2.promptFor('s-completed'), /Persistent mode is ON\. No Goal exists yet\./)
 await until(() => goals.get(recoverAgent) && service2.stateFor('s4').phase === 'active'
   && service2.stateFor('s5').phase === 'active', 'restart pending/self-heal recovery', 3000)
 assert.equal(goals.get(recoverAgent).objective, DEFAULT_GOAL)
@@ -662,6 +687,10 @@ assert.equal(restored.sessions.s4.pending, null)
 assert.equal(restored.sessions.s4.goalId, goals.get(recoverAgent).id)
 assert.equal(restored.sessions.s5.pending, null)
 assert.equal(restored.sessions.s5.goalId, goals.get(existingAgent).id)
+assert.ok(restored.sessions['s-completed'], 'standby record survives a second save')
+assert.equal(restored.sessions['s-completed'].goalId, null)
+assert.equal(restored.sessions['s-awaiting'].goalId, null)
+ok('completed Goal stays enabled awaiting across restart without a new Goal')
 service2.dispose()
 await service2.writeChain
 

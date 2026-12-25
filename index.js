@@ -877,6 +877,35 @@ class PersistentModeService {
     this.queueSave()
   }
 
+  /**
+   * Finishing one Goal ends that run, not the user's enabled persistent mode.
+   * Stay enabled and await the next human request, which can create a new Goal.
+   */
+  releaseCompletedGoal(sessionId, rec) {
+    if (this.records.get(sessionId) !== rec) return
+    rec.goalId = null
+    rec.pending = null
+    rec.rest = null
+    rec.wake = null
+    rec.lastError = null
+    rec.analysisFailed = false
+    rec.startedAt = null
+    rec.deadlineAt = null
+    this.clearPendingTimer(sessionId)
+    this.pendingAttempts.delete(sessionId)
+    this.pendingRerun.delete(sessionId)
+    this.pendingObjectives.delete(sessionId)
+    this.clearRestTimers(sessionId)
+    this.clearDeadlineTimer(sessionId)
+    this.lastStops.set(sessionId, { reason: 'complete', at: Date.now() })
+    while (this.lastStops.size > 200) {
+      const first = this.lastStops.keys().next().value
+      if (first === undefined) break
+      this.lastStops.delete(first)
+    }
+    this.queueSave()
+  }
+
   clearRestState(rec, sessionId) {
     if (!rec.rest) return false
     rec.rest = null
@@ -901,7 +930,11 @@ class PersistentModeService {
       if (rec.goalId === goal.id) this.recoverFromRoundLimit(agent, goal)
       return
     }
-    if (goal.phase === 'complete' || goal.phase === 'blocked') {
+    if (goal.phase === 'complete') {
+      if (rec.goalId === null || rec.goalId === goal.id) this.releaseCompletedGoal(sessionId, rec)
+      return
+    }
+    if (goal.phase === 'blocked') {
       if (rec.goalId === null || rec.goalId === goal.id) this.dropRecord(sessionId, goal.phase)
       return
     }
@@ -1020,7 +1053,7 @@ class PersistentModeService {
   async resumeIfNeeded(agent, rec) {
     const goal = this.safeGoal(agent)
     if (!goal || goal.phase === 'complete' || goal.phase === 'blocked') {
-      if (rec && rec.goalId === goal?.id && goal?.phase === 'complete') this.dropRecord(agent.id, 'complete')
+      if (rec && rec.goalId === goal?.id && goal?.phase === 'complete') this.releaseCompletedGoal(agent.id, rec)
       return undefined
     }
     if (goal.phase === 'paused') return goal
@@ -1254,7 +1287,8 @@ class PersistentModeService {
       return
     }
     if (!goal || goal.id !== rec.goalId) { this.dropRecord(sessionId, 'goal-missing'); return }
-    if (goal.phase === 'complete' || goal.phase === 'blocked') { this.dropRecord(sessionId, goal.phase); return }
+    if (goal.phase === 'complete') { this.releaseCompletedGoal(sessionId, rec); return }
+    if (goal.phase === 'blocked') { this.dropRecord(sessionId, goal.phase); return }
     if (goal.phase === 'paused') {
       if (rec.rest) { rec.rest = null; this.clearRestTimers(sessionId); this.queueSave() }
       this.scheduleDeadline(sessionId)
@@ -1297,8 +1331,8 @@ class PersistentModeService {
       goalPhase: goal?.phase ?? null,
       blockedReason: goal?.blockedReason ?? null,
       activation: goal?.activation ?? null,
-      objective: goal?.objective ?? null,
-      roundsStarted: goal?.roundsStarted ?? null,
+      objective: rec?.goalId && goal?.id === rec.goalId ? goal.objective : null,
+      roundsStarted: rec?.goalId && goal?.id === rec.goalId ? goal.roundsStarted : null,
       maxGoalRounds: goal?.maxGoalRounds ?? null,
       startedAt: rec?.startedAt ?? null,
       deadlineAt: rec?.deadlineAt ?? null,
@@ -1314,7 +1348,7 @@ class PersistentModeService {
     if (!goal || goal.id !== rec.goalId) { base.phase = 'stalled'; return base }
     if (goal.phase === 'paused') base.phase = 'paused'
     else if (goal.phase === 'blocked') base.phase = 'blocked'
-    else if (goal.phase === 'complete') base.phase = 'off'
+    else if (goal.phase === 'complete') base.phase = 'awaiting'
     else if (rec.rest) base.phase = 'resting'
     else if (goal.activation === 'armed') base.phase = 'active'
     else base.phase = 'stalled'
