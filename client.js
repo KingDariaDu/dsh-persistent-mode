@@ -140,7 +140,7 @@ window.__ModuleLoader__.load({
       '.dsh-pm-dock-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary-dimmed)}',
       '.dsh-pm-dock-meta{flex:0 1 auto;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}',
       '.dsh-pm-error{flex:0 1 auto;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:20px;color:var(--dsw-alias-state-error-primary,#c33)}',
-      '.dsh-pm-actions{display:flex;align-items:center;gap:2px;flex:none}',
+      '.dsh-pm-actions{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}',
       '.dsh-pm-btn{display:inline-flex;align-items:center;flex:none;height:26px;padding:0 8px;border:none;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;line-height:20px;white-space:nowrap;cursor:pointer;outline:none}',
       '.dsh-pm-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(38,49,72,.06));color:var(--dsw-alias-label-primary)}',
       '.dsh-pm-btn:focus-visible{box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.1))}',
@@ -440,7 +440,10 @@ window.__ModuleLoader__.load({
       const label = phaseLabel(t, phase)
       const rest = state.rest
       const metaParts = []
-      let passage = state.objective || t('dock.noObjective')
+      // The native Goal bar already owns the objective text. Keep this strip
+      // for mode state and actions only, so the same long paragraph is never
+      // printed twice above one composer.
+      let passage = null
 
       if (phase === 'awaiting') {
         passage = t('dock.awaiting')
@@ -450,7 +453,7 @@ window.__ModuleLoader__.load({
       } else if (phase === 'blocked') {
         passage = t('dock.blocked')
       } else if (phase === 'stalled') {
-        passage = state.objective ? state.objective : t('dock.stalled')
+        passage = t('dock.stalled')
       } else if (phase === 'active' || phase === 'paused') {
         if (state.roundsStarted !== null && state.roundsStarted !== undefined) metaParts.push(t('dock.rounds', { rounds: state.roundsStarted }))
       }
@@ -471,7 +474,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsh-pm-glyph', 'aria-hidden': 'true' }, h(InfinityMark)),
           h('span', { className: 'dsh-pm-dock-label' }, t('dock.title')),
           h('span', { className: 'dsh-pm-dock-phase' }, label),
-          h('span', { className: 'dsh-pm-dock-text', title: detailTitle }, passage),
+          passage ? h('span', { className: 'dsh-pm-dock-text', title: detailTitle }, passage) : null,
           meta ? h('span', { className: 'dsh-pm-dock-meta', title: detailTitle }, meta) : null,
           errorText ? h('span', { className: 'dsh-pm-error', role: 'alert', title: errorText }, errorText) : null,
           h('span', { className: 'dsh-pm-actions' }, actions),

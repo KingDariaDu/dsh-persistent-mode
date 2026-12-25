@@ -639,6 +639,42 @@ assert.equal(text(stree).includes('启用滑杆'), false)
 assert.equal(text(stree).includes('滑杆音效'), false)
 settingsView.dispose()
 
+// The native Goal bar already shows the objective. The persistent strip must
+// describe mode state and controls, never print the same long objective again.
+for (const phase of ['active', 'paused', 'stalled', 'resting', 'blocked', 'awaiting']) {
+  const fixture = makeState(phase)
+  if (phase === 'resting') fixture.rest = { waitForUser: true, reason: 'waiting for a fresh task' }
+  states.set('s-dock-' + phase, fixture)
+  const view = createHarness(dockReg.component, dockReg.definition.inject('s-dock-' + phase))
+  const dt = await settle(view)
+  const row = byClass(dt, 'dsh-pm-dock')[0]
+  assert.ok(row, phase + ' dock is rendered')
+  assert.equal(row.props['data-phase'], phase)
+  assert.ok(text(row).includes('持续模式'), phase + ' retains its persistent-mode label')
+  assert.ok(!text(row).includes(fixture.objective), phase + ' does not repeat the native Goal objective')
+  const passageNodes = byClass(row, 'dsh-pm-dock-text')
+  if (phase === 'active' || phase === 'paused') {
+    assert.equal(passageNodes.length, 0, phase + ' leaves the objective to the native Goal bar')
+  } else {
+    assert.equal(passageNodes.length, 1, phase + ' keeps its actionable status hint')
+    assert.ok(!text(passageNodes[0]).includes(fixture.objective), phase + ' hint does not repeat the objective')
+  }
+  const actions = byClass(row, 'dsh-pm-btn').map((node) => text(node))
+  if (phase === 'active') {
+    assert.deepEqual(actions, ['暂停', '退出'])
+    assert.ok(text(row).includes('第 4 轮'), 'active dock keeps progress metadata')
+  } else if (phase === 'paused') {
+    assert.deepEqual(actions, ['继续', '退出'])
+  } else if (phase === 'resting') {
+    assert.ok(text(row).includes('waiting for a fresh task'), 'resting dock keeps its wake reason')
+    assert.deepEqual(actions, ['立即唤醒', '退出'])
+  } else if (phase === 'blocked' || phase === 'stalled') {
+    assert.ok(text(row).includes('点击「继续」'), phase + ' leaves the recovery hint and action available')
+  }
+  view.dispose()
+}
+assert.ok(styleNode.textContent.includes('.dsh-pm-actions{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}'), 'without a passage, actions stay right-aligned')
+
 for (const cleanup of cleanups) cleanup()
 assert.equal(intervals.size, 0, 'all store intervals were released')
 console.log('CLIENT SMOKE OK: PowerModelCard states, notice, model switching, working reset/lightning/pointer-drag release from Persistent, stars, model list, portal, and cleanup')
