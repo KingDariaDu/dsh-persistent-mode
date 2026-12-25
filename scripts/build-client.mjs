@@ -27,6 +27,7 @@ const slot = [
   "            pwDirectoryFor: (id) => {",
   "              try { return ctx.modelDirectories.directoryFor(id) } catch (error) { return null }",
   "            },",
+  "            pwTeamSetEnabled: (sessionId, enabled) => typeof teamSetEnabled === 'function' ? teamSetEnabled(sessionId, enabled) : undefined,",
   "          }),",
   "        }, PowerModelCard))",
   "",

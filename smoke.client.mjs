@@ -7,7 +7,10 @@ let styleNode = null
 const documentStub = {
   getElementById(id) { return styleNode && styleNode.id === id ? styleNode : null },
   createElement(tag) { return { tag, id: '', textContent: '', parentNode: null } },
-  addEventListener() {}, removeEventListener() {},
+  listeners: new Map(),
+  addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list) },
+  removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) || []).filter((entry) => entry !== fn)) },
+  dispatch(type, event) { for (const fn of [...(this.listeners.get(type) || [])]) fn(event) },
   body: {},
   head: {
     appendChild(node) { styleNode = node; node.parentNode = this },
@@ -16,7 +19,10 @@ const documentStub = {
 }
 const windowStub = {
   __ModuleLoader__: { load(value) { loadedModule = value } },
-  addEventListener() {}, removeEventListener() {},
+  listeners: new Map(),
+  addEventListener(type, fn) { const list = this.listeners.get(type) || []; list.push(fn); this.listeners.set(type, list) },
+  removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) || []).filter((entry) => entry !== fn)) },
+  dispatch(type, event) { for (const fn of [...(this.listeners.get(type) || [])]) fn(event) },
   innerWidth: 1440, innerHeight: 900,
 }
 globalThis.requestAnimationFrame = (fn) => setTimeout(() => fn(0), 0)
@@ -93,6 +99,14 @@ const cleanups = []
 const registrations = []
 const ctx = {
   effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup) },
+  inject(deps, fn) {
+    if (deps.includes('remote') && deps.includes('remote:agentTeams')) {
+      fn({ remote: { agentTeams: { async setEnabled(sessionId, enabled) {
+        teamRemoteCalls.push({ sessionId, enabled })
+        return teamRemoteResponder ? teamRemoteResponder(sessionId, enabled) : { ok: true }
+      } } } })
+    }
+  },
   locale: {
     register(namespace, dict) { dictionaries = dict; return () => {} },
     bind() { return (key, params) => substitute((dictionaries && dictionaries.zh && dictionaries.zh[key]) || key, params) },
@@ -134,6 +148,8 @@ const directoryHandle = {
 }
 ctx.modelDirectories = { directoryFor() { return directoryHandle } }
 
+const teamRemoteCalls = []
+let teamRemoteResponder = null
 let activeHook = null
 const ReactStub = {
   createElement(type, props, ...children) {
@@ -260,9 +276,17 @@ function maybePreview(label, tree) {
   for (const theme of ['light', 'dark']) {
     const card = byClass(tree, 'dsh-pw-card')[0]
     assert.ok(card, 'preview requires an open card')
+    const backdrop = byClass(tree, 'dsh-pw-team-backdrop')[0]
     const positioned = { ...card, props: { ...card.props, style: { left: '402px', top: '97px', width: '512px' } } }
-    const html = '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + styleNode.textContent + ' html,body{margin:0;width:100%;height:100%;overflow:hidden} body{' + (theme === 'dark' ? ' background:#1b1b1f' : ' background:#ffffff') + '} .dsh-pw-card{font-synthesis:none}</style></head><body' + (theme === 'dark' ? ' data-ds-dark-theme' : '') + '>' + serialize(positioned) + '</body></html>'
+    const html = '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + styleNode.textContent + ' html,body{margin:0;width:100%;height:100%;overflow:hidden} body{' + (theme === 'dark' ? ' background:#1b1b1f' : ' background:#ffffff') + '} .dsh-pw-card{font-synthesis:none}</style></head><body' + (theme === 'dark' ? ' data-ds-dark-theme' : '') + '>' + (backdrop ? serialize(backdrop) : '') + serialize(positioned) + '</body></html>'
     writeFileSync(dir + '/' + label + '-' + theme + '.html', html)
+  }
+  if (process.env.POWER_PREVIEW_TRIGGER) {
+    const chip = byClass(tree, 'dsh-pw-chip')[0]
+    if (chip) for (const theme of ['light', 'dark']) {
+      const html = '<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>' + styleNode.textContent + ' html,body{margin:0;width:100%;height:100%;overflow:hidden} body{padding:12px;background:' + (theme === 'dark' ? '#1b1b1f' : '#ffffff') + '} .dsh-pw-chip{font-synthesis:none}</style></head><body' + (theme === 'dark' ? ' data-ds-dark-theme' : '') + '><span class="dsh-pw-root">' + serialize(chip) + '</span></body></html>'
+      writeFileSync(dir + '/' + label + '-trigger-' + theme + '.html', html)
+    }
   }
 }
 
@@ -840,6 +864,552 @@ assert.equal(byClass(errorTree, 'dsh-pw-mode-error').length, 0, 'a successful st
 assert.ok(text(byClass(errorTree, 'dsh-pw-mode-phase')[0]).includes('进行中'), 'the healthy refreshed state remains visible after the alert clears')
 documentStub.activeElement = null
 errorView.dispose()
+
+// Agent Teams: one native setting, one integrated row. The optional projection is
+// read without making it a hard dependency, and all mutations go through the
+// plugin's optional remote-agentTeams bridge rather than a second local store.
+function teamFixture(sid, opts = {}) {
+  if (!states.has(sid)) states.set(sid, opts.state || makeState(opts.phase || 'off'))
+  const host = {
+    team: { ...(opts.team || { enabled: false }) },
+    modelSelection: Object.prototype.hasOwnProperty.call(opts, 'modelSelection') ? opts.modelSelection : { lastUsed: null },
+    child: opts.child === true,
+    listChild: opts.listChild === true,
+  }
+  const saved = rowReg.definition.inject(sid)
+  const props = {
+    ...input, pwSessionId: sid, pwDirectoryFor: saved.pwDirectoryFor, locked: opts.locked === true,
+  }
+  if (opts.noProjection !== true) {
+    props.useProjection = function (key) {
+      if (key === 'agentTeam') return host.team
+      if (key === 'modelSelection') return host.modelSelection
+      return undefined
+    }
+    if (opts.noSessionHooks !== true) {
+      props.useSession = function (selector) { return selector({ subagent: host.child ? { id: 'child' } : null }) }
+      props.useSessions = function (selector) { return selector({ byId: { [sid]: { origin: host.listChild ? 'subagent' : 'root' } } }) }
+    }
+  }
+  if (opts.noSetter === true) delete props.pwTeamSetEnabled
+  return { host, props, view: createHarness(rowReg.component, props) }
+}
+
+assert.equal(typeof input.pwTeamSetEnabled, 'function', 'the optional remote:agentTeams service is injected into the custom model seat')
+for (const marker of [
+  '.dsh-pw-chip-team,.dsh-pw-chip-team.dsh-pw-text-enter{display:inline-flex;align-items:center;gap:3px;',
+  '.dsh-pw-team[aria-checked="true"] .dsh-pw-team-thumb{transform:translateX(16px)}',
+  '.dsh-pw-team[aria-checked="true"]{border-color:var(--pw-team-border);background:var(--pw-team-soft)}',
+  '.dsh-pw-team:focus-visible{box-shadow:0 0 0 2px var(--pw-surface),0 0 0 4px var(--pw-focus)}',
+  '.dsh-pw-team:disabled .dsh-pw-team-icon,.dsh-pw-team:disabled .dsh-pw-team-switch{opacity:.5}',
+  '.dsh-pw-team-error{display:flex;align-items:flex-start;justify-content:space-between;',
+  '.dsh-pw-card--team-confirm{display:flex;flex-direction:column;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:0;overflow:hidden}',
+  '.dsh-pw-team-confirm-scroll{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;padding:24px 24px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}',
+  '.dsh-pw-team-confirm-actions{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:8px;margin-top:20px;padding:0 24px 22px}',
+  '.dsh-pw-team-backdrop{position:fixed;inset:0;z-index:2147482999;background:rgba(18,22,34,.16)}',
+  '.dsh-pw-team-retry:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}',
+  '.dsh-pw-team-confirm-warning{margin:11px 0 0;',
+  '.dsh-pw-team-confirm-btn.is-danger{',
+  '--pw-team-danger-hover:#c13d51;',
+  '.dsh-pw-team-thumb{transition:transform .2s cubic-bezier(.22,.8,.28,1)}',
+]) assert.ok(styleNode.textContent.includes(marker), 'Agent Teams styling: ' + marker)
+assert.ok(styleNode.textContent.includes('body[data-ds-dark-theme] .dsh-pw-card{--pw-team-accent:#7aaaff;'), 'the team control has dark-theme tokens')
+assert.ok(dictionaries.zh['power.team.disable.warning'].includes('缓存复用') && dictionaries.en['power.team.disable.warning'].includes('cache reuse'), 'the disable warning keeps the native cost and cache meaning in both languages')
+
+const legacyTeam = teamFixture('s-team-legacy', { noProjection: true })
+let legacyTeamTree = await settle(legacyTeam.view)
+byClass(legacyTeamTree, 'dsh-pw-chip')[0].props.onClick()
+legacyTeamTree = await settle(legacyTeam.view)
+assert.equal(byClass(legacyTeamTree, 'dsh-pw-team').length, 0, 'older hosts without the native projection do not get a broken team control')
+assert.equal(byClass(legacyTeamTree, 'dsh-pw-chip-team').length, 0)
+legacyTeam.view.dispose()
+
+// Root session, off. An old model selection does not block enabling: the native
+// warning belongs to disabling during a conversation, never to turning it on.
+const teamOn = teamFixture('s-team-enable', { modelSelection: { lastUsed: 'astra-history' } })
+let teamTree = await settle(teamOn.view)
+let teamChip = byClass(teamTree, 'dsh-pw-chip')[0]
+assert.ok(!teamChip.props['aria-label'].includes('Team') && byClass(teamTree, 'dsh-pw-chip-team').length === 0, 'an off team setting adds no noisy trigger caption')
+teamChip.props.onClick()
+teamTree = await settle(teamOn.view)
+let teamRow = byClass(teamTree, 'dsh-pw-team')[0]
+assert.ok(teamRow, 'the root-session power card integrates the Agent Teams control')
+assert.equal(teamRow.type, 'button')
+assert.equal(teamRow.props.type, 'button')
+assert.equal(teamRow.props.role, 'switch')
+assert.equal(teamRow.props['aria-checked'], 'false')
+assert.equal(teamRow.props['aria-label'], '开启智能体团队协作')
+assert.equal(teamRow.props.disabled, false)
+assert.equal(teamRow.props.title, dictionaries.zh['power.team.description'], 'the full native explanation, including its benefit, is available on hover')
+assert.equal(teamRow.props['aria-describedby'], 'dsh-pw-team-hint')
+assert.equal(byClass(teamTree, 'dsh-pw-team-hint')[0].props.id, 'dsh-pw-team-hint')
+assert.equal(text(byClass(teamTree, 'dsh-pw-team-hint')[0]), '共享任务板协作 · token 开销更高')
+assert.ok(text(teamRow).includes('开启智能体团队协作') && text(teamRow).includes('token 开销更高'))
+assert.equal(byClass(teamRow, 'dsh-pw-team-icon').length, 1)
+assert.equal(byClass(teamRow, 'dsh-pw-team-icon')[0].props['aria-hidden'], 'true')
+assert.equal(byClass(teamRow, 'dsh-pw-team-switch').length, 1)
+assert.equal(byClass(teamRow, 'dsh-pw-team-switch')[0].props['aria-hidden'], 'true', 'thumb position is decorative because role=switch carries the state')
+assert.equal(byClass(teamRow, 'dsh-pw-team-thumb').length, 1)
+const flatOrder = flatten(teamTree)
+assert.ok(flatOrder.indexOf(teamRow) > flatOrder.indexOf(byClass(teamTree, 'dsh-pw-row')[0]), 'the team row follows the reasoning slider')
+assert.equal(byClass(teamTree, 'dsh-pw-mode').length, 0, 'off state has no persistent footer noise')
+maybePreview('team-off', teamTree)
+
+let resolveTeamEnable = null
+teamRemoteResponder = function (sid, enabled) {
+  // Native DSH logs the selection before flushing, so the projection flips
+  // immediately while the request stays pending until durability settles.
+  teamOn.host.team = { ...teamOn.host.team, enabled }
+  return new Promise(function (resolve) {
+    resolveTeamEnable = function (result) { resolve(result) }
+  })
+}
+let teamToggleDom = { disabled: false, focus() { documentStub.activeElement = this } }
+teamRow.props.ref.current = teamToggleDom
+documentStub.activeElement = teamToggleDom
+const teamCallsBeforeEnable = teamRemoteCalls.length
+teamRow.props.onClick()
+teamRow.props.onClick()
+let teamBusyTree = teamOn.view.render()
+assert.equal(teamRemoteCalls.length, teamCallsBeforeEnable + 1, 'two immediate clicks issue one native request')
+assert.deepEqual(teamRemoteCalls.at(-1), { sessionId: 's-team-enable', enabled: true })
+teamRow = byClass(teamBusyTree, 'dsh-pw-team')[0]
+assert.equal(teamRow.props.disabled, true, 'the switch cannot send a duplicate request while busy')
+assert.equal(teamRow.props['aria-busy'], 'true')
+assert.equal(teamRow.props['aria-checked'], 'true', 'the native effective selection is shown immediately while its save is still pending')
+assert.equal(byClass(teamBusyTree, 'dsh-pw-track')[0].props['aria-disabled'], 'true', 'team saving serializes effort adjustments')
+assert.equal(byClass(teamBusyTree, 'dsh-pw-track')[0].props.tabIndex, -1)
+assert.equal(byClass(teamBusyTree, 'dsh-pw-reset')[0].props.disabled, true)
+assert.equal(byClass(teamBusyTree, 'dsh-pw-bolt')[0].props.disabled, true)
+assert.equal(byClass(teamBusyTree, 'dsh-pw-modelbtn')[0].props.disabled, true, 'team saving blocks model changes')
+assert.equal(byClass(teamBusyTree, 'dsh-pw-inf')[0].props.disabled, true, 'team saving blocks toggling Persistent')
+documentStub.activeElement = null
+resolveTeamEnable({ ok: true })
+await flush(40)
+teamTree = await settle(teamOn.view, 6)
+teamRow = byClass(teamTree, 'dsh-pw-team')[0]
+assert.equal(teamOn.host.team.enabled, true)
+assert.equal(teamRow.props['aria-checked'], 'true')
+assert.equal(teamRow.props.disabled, false)
+assert.equal(teamRow.props['aria-busy'], undefined)
+assert.equal(byClass(teamTree, 'dsh-pw-track')[0].props['aria-disabled'], 'false')
+assert.equal(byClass(teamTree, 'dsh-pw-inf')[0].props.disabled, false)
+assert.equal(documentStub.activeElement, teamToggleDom, 'the focused switch regains focus after its busy-disabled DOM is restored')
+teamChip = byClass(teamTree, 'dsh-pw-chip')[0]
+assert.equal(byClass(teamTree, 'dsh-pw-chip-team').length, 1)
+assert.ok(text(byClass(teamTree, 'dsh-pw-chip-team')[0]).includes('Team'))
+assert.ok(teamChip.props['aria-label'].includes('Team 已开启'), 'the collapsed trigger also exposes the enabled team state to assistive tech')
+assert.equal(teamChip.props['aria-controls'], 'dsh-pw-picker')
+maybePreview('team-on', teamTree)
+
+// Turning off mid-conversation with recorded history: no remote call from the
+// switch, replace the picker with a warning, focus Cancel, ignore outside clicks.
+const teamCallsBeforeConfirm = teamRemoteCalls.length
+const enabledTeamRow = byClass(teamTree, 'dsh-pw-team')[0]
+enabledTeamRow.props.onClick()
+let confirmTree = await teamOn.view.render()
+let confirmCard = byClass(confirmTree, 'dsh-pw-card')[0]
+assert.equal(confirmCard.props.role, 'alertdialog')
+assert.equal(confirmCard.props['aria-modal'], 'true')
+assert.equal(confirmCard.props['data-team-confirmation'], 'true')
+assert.ok(String(confirmCard.props.className).includes('dsh-pw-card--team-confirm'))
+assert.equal(confirmCard.props['aria-labelledby'], 'dsh-pw-team-confirm-title')
+assert.equal(confirmCard.props['aria-describedby'], 'dsh-pw-team-confirm-description dsh-pw-team-confirm-warning')
+assert.equal(teamRemoteCalls.length, teamCallsBeforeConfirm, 'opening the warning never sends the mutation')
+assert.equal(byClass(confirmTree, 'dsh-pw-team').length, 0, 'only one decision surface remains while the warning is open')
+assert.equal(byClass(confirmTree, 'dsh-pw-row').length, 0)
+assert.equal(byClass(confirmTree, 'dsh-pw-view--power').length, 0)
+assert.equal(byClass(confirmTree, 'dsh-pw-team-backdrop').length, 1, 'confirmation portals one viewport blocker in front of the rest of the conversation')
+assert.equal(byClass(confirmTree, 'dsh-pw-team-backdrop')[0].props['aria-hidden'], 'true', 'the blocker is purely visual; the alertdialog supplies the semantics')
+assert.equal(text(byClass(confirmTree, 'dsh-pw-team-confirm-title')[0]), '确认关闭智能体团队协作？')
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-title')[0].props.id, 'dsh-pw-team-confirm-title')
+assert.equal(text(byClass(confirmTree, 'dsh-pw-team-confirm-desc')[0]), dictionaries.zh['power.team.disable.description'])
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-desc')[0].props.id, 'dsh-pw-team-confirm-description')
+assert.equal(text(byClass(confirmTree, 'dsh-pw-team-confirm-warning')[0]), dictionaries.zh['power.team.disable.warning'])
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-warning')[0].props.id, 'dsh-pw-team-confirm-warning')
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-error').length, 0)
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-btn').length, 2)
+assert.equal(byClass(confirmTree, 'dsh-pw-team-confirm-icon')[0].props['aria-hidden'], 'true')
+maybePreview('team-confirm', confirmTree)
+let cancelTeamBtn = byClass(confirmTree, 'dsh-pw-team-confirm-btn').find((node) => text(node) === '取消')
+let confirmTeamBtn = byClass(confirmTree, 'dsh-pw-team-confirm-btn').find((node) => text(node) === '确认关闭')
+assert.ok(cancelTeamBtn && confirmTeamBtn)
+assert.equal(cancelTeamBtn.props.disabled, false)
+assert.equal(confirmTeamBtn.props.disabled, false)
+assert.ok(String(cancelTeamBtn.props.className).includes('is-cancel'))
+assert.ok(String(confirmTeamBtn.props.className).includes('is-danger'))
+let cancelTeamDom = { disabled: false, focus() { documentStub.activeElement = this } }
+let confirmTeamDom = { disabled: false, focus() { documentStub.activeElement = this } }
+cancelTeamBtn.props.ref.current = cancelTeamDom
+confirmTeamBtn.props.ref.current = confirmTeamDom
+await flush(40)
+confirmTree = await settle(teamOn.view)
+assert.equal(documentStub.activeElement, cancelTeamDom, 'the warning initially focuses the safe Cancel action')
+
+// The background is inert to pointer and shortcut input while the alertdialog is open.
+const modalCardSurface = { contains(node) { return node === cancelTeamDom || node === confirmTeamDom }, focus() { documentStub.activeElement = this } }
+confirmCard.props.ref.current = modalCardSurface
+let blockedOutside = 0
+windowStub.dispatch('pointerdown', { target: {}, preventDefault() { blockedOutside += 1 }, stopPropagation() { blockedOutside += 1 } })
+assert.equal(blockedOutside, 2, 'pointerdown outside the dialog is cancelled before it can reach the conversation')
+let blockedInside = 0
+windowStub.dispatch('pointerdown', { target: cancelTeamDom, preventDefault() { blockedInside += 1 }, stopPropagation() { blockedInside += 1 } })
+assert.equal(blockedInside, 0, 'pointerdown on a decision passes through to its own button')
+let shortcutStopped = 0
+windowStub.dispatch('keydown', { key: 'k', stopPropagation() { shortcutStopped += 1 } })
+assert.equal(shortcutStopped, 1, 'unrelated global shortcuts are stopped at the modal layer')
+let escapeStopped = 0
+windowStub.dispatch('keydown', { key: 'Escape', stopPropagation() { escapeStopped += 1 } })
+assert.equal(escapeStopped, 0, 'Escape is left for the dialog handler so it can cancel')
+
+// Tab is contained in the modal even when focus starts outside it.
+const fakeTab = { key: 'Tab', shiftKey: false, preventDefault() { this.prevented = true }, stopPropagation() { this.stopped = true } }
+documentStub.activeElement = null
+documentStub.dispatch('keydown', fakeTab)
+assert.equal(documentStub.activeElement, cancelTeamDom, 'Tab from outside enters the alertdialog at Cancel')
+fakeTab.shiftKey = true
+documentStub.dispatch('keydown', fakeTab)
+assert.equal(documentStub.activeElement, confirmTeamDom, 'Shift+Tab from outside enters the alertdialog at the last action')
+documentStub.activeElement = cancelTeamDom
+fakeTab.shiftKey = false
+documentStub.dispatch('keydown', fakeTab)
+assert.equal(documentStub.activeElement, confirmTeamDom, 'Tab cycles from Cancel to Confirm without reaching the page behind the modal')
+fakeTab.shiftKey = false
+documentStub.dispatch('keydown', fakeTab)
+assert.equal(documentStub.activeElement, cancelTeamDom, 'Tab cycles from Confirm back to Cancel')
+fakeTab.shiftKey = true
+documentStub.dispatch('keydown', fakeTab)
+assert.equal(documentStub.activeElement, confirmTeamDom, 'Shift+Tab cycles in reverse')
+assert.equal(fakeTab.prevented, true, 'the trapped Tab cannot also move focus through the conversation')
+
+// The chip must not dismiss the warning or toggle the underlying picker.
+confirmTree = await settle(teamOn.view)
+const triggerDuringConfirm = byClass(confirmTree, 'dsh-pw-chip')[0]
+triggerDuringConfirm.props.onClick()
+confirmTree = await settle(teamOn.view)
+assert.equal(byClass(confirmTree, 'dsh-pw-card')[0].props.role, 'alertdialog', 'clicking the composer trigger cannot bypass the modal warning')
+assert.equal(byClass(confirmTree, 'dsh-pw-team').length, 0)
+cancelTeamBtn = byClass(confirmTree, 'dsh-pw-team-confirm-btn').find((node) => text(node) === '取消')
+cancelTeamBtn.props.onClick()
+await flush(40)
+let afterTeamCancel = await settle(teamOn.view)
+assert.equal(teamRemoteCalls.length, teamCallsBeforeConfirm, 'Cancel sends nothing')
+assert.equal(teamOn.host.team.enabled, true)
+assert.equal(byClass(afterTeamCancel, 'dsh-pw-card')[0].props.role, 'dialog')
+assert.equal(byClass(afterTeamCancel, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+assert.equal(byClass(afterTeamCancel, 'dsh-pw-team-confirm').length, 0)
+assert.equal(documentStub.activeElement, teamToggleDom, 'Cancel returns focus to the originating Agent Teams switch')
+
+// Confirmation busy + structured failure: keep the warning and its detail mounted,
+// refuse duplicate confirms, then let Retry succeed and come back to the switch.
+byClass(afterTeamCancel, 'dsh-pw-team')[0].props.onClick()
+confirmTree = await settle(teamOn.view)
+confirmTeamBtn = byClass(confirmTree, 'dsh-pw-team-confirm-btn').find((node) => text(node) === '确认关闭')
+confirmTeamBtn.props.ref.current = confirmTeamDom
+let settleTeamDisable = null
+teamRemoteResponder = function (sid, enabled) {
+  // The session appends team/mode before awaiting flush, then keeps that
+  // selection active even if persistence fails.
+  if (enabled === false) teamOn.host.team = { ...teamOn.host.team, enabled: false }
+  return new Promise(function (resolve) { settleTeamDisable = resolve })
+}
+confirmTeamBtn.props.onClick()
+let disableBusyTree = await teamOn.view.render()
+let disableBusyButtons = byClass(disableBusyTree, 'dsh-pw-team-confirm-btn')
+assert.equal(teamOn.host.team.enabled, false, 'native projection has already applied the pending disable')
+assert.equal(byClass(disableBusyTree, 'dsh-pw-card')[0].props.role, 'alertdialog', 'the warning stays in place even after the optimistic projection turns off')
+assert.ok(disableBusyButtons.every((node) => node.props.disabled === true), 'both confirmation actions are locked while saving')
+confirmTeamBtn = disableBusyButtons.find((node) => text(node) === '确认关闭')
+assert.equal(confirmTeamBtn.props['aria-busy'], 'true')
+const pendingAlertSurface = { focused: 0, focus() { this.focused += 1; documentStub.activeElement = this } }
+byClass(disableBusyTree, 'dsh-pw-card')[0].props.ref.current = pendingAlertSurface
+documentStub.activeElement = null
+const pendingTab = { key: 'Tab', shiftKey: false, preventDefault() { this.prevented = true }, stopPropagation() {} }
+documentStub.dispatch('keydown', pendingTab)
+assert.equal(documentStub.activeElement, pendingAlertSurface, 'while both decisions are disabled, Tab stays on the busy alertdialog rather than moving behind it')
+assert.equal(pendingTab.prevented, true)
+assert.equal(pendingAlertSurface.focused, 1)
+assert.equal(teamRemoteCalls.length, teamCallsBeforeConfirm + 1)
+assert.deepEqual(teamRemoteCalls.at(-1), { sessionId: 's-team-enable', enabled: false })
+confirmTeamBtn.props.onClick()
+assert.equal(teamRemoteCalls.length, teamCallsBeforeConfirm + 1, 'a repeated click cannot send another disable request')
+documentStub.activeElement = null
+settleTeamDisable({ ok: false, error: { message: 'Team service busy' } })
+await flush(40)
+let failedDisableTree = await settle(teamOn.view, 6)
+let failedDisableCard = byClass(failedDisableTree, 'dsh-pw-card')[0]
+assert.equal(failedDisableCard.props.role, 'alertdialog', 'a native refusal leaves the warning available for retry')
+assert.equal(teamOn.host.team.enabled, false, 'a failed flush leaves the already-logged native selection off')
+assert.equal(byClass(failedDisableCard, 'dsh-pw-team-confirm-error').length, 1)
+const confirmAlert = byClass(failedDisableCard, 'dsh-pw-team-confirm-error')[0]
+assert.equal(confirmAlert.props.role, 'alert')
+assert.equal(text(confirmAlert), '无法确认智能体团队协作设置已保存，请重试：Team service busy')
+assert.equal(confirmAlert.props.title, text(confirmAlert))
+assert.ok(byClass(failedDisableCard, 'dsh-pw-team-confirm-btn').every((node) => node.props.disabled === false), 'the retry controls unlock after a failure')
+assert.equal(documentStub.activeElement, confirmTeamDom, 'a failed save puts focus back on its retry button')
+assert.equal(text(byClass(failedDisableCard, 'dsh-pw-team-confirm-warning')[0]), dictionaries.zh['power.team.disable.warning'], 'retry keeps the cache and cost warning visible')
+maybePreview('team-confirm-error-failed', failedDisableTree)
+
+teamRemoteResponder = function () { return Promise.resolve({ ok: true }) }
+confirmTeamBtn = byClass(failedDisableTree, 'dsh-pw-team-confirm-btn').find((node) => text(node) === '确认关闭')
+confirmTeamBtn.props.onClick()
+let retryBusyTree = await teamOn.view.render()
+assert.equal(byClass(retryBusyTree, 'dsh-pw-team-confirm-error').length, 0, 'Retry clears the old alert at the start of the new request, not only after it resolves')
+assert.ok(byClass(retryBusyTree, 'dsh-pw-team-confirm-btn').every((node) => node.props.disabled === true))
+documentStub.activeElement = null
+await flush(40)
+let afterTeamDisabled = await settle(teamOn.view, 6)
+assert.equal(teamRemoteCalls.length, teamCallsBeforeConfirm + 2, 'Retry sends one additional native disable request')
+assert.equal(teamOn.host.team.enabled, false)
+assert.equal(byClass(afterTeamDisabled, 'dsh-pw-card')[0].props.role, 'dialog')
+assert.equal(byClass(afterTeamDisabled, 'dsh-pw-team')[0].props['aria-checked'], 'false')
+assert.equal(byClass(afterTeamDisabled, 'dsh-pw-team-confirm').length, 0)
+assert.equal(byClass(afterTeamDisabled, 'dsh-pw-team-error').length, 0, 'successful Retry leaves no stale error behind')
+assert.equal(byClass(afterTeamDisabled, 'dsh-pw-chip-team').length, 0, 'disabled team removes its caption from the composer trigger')
+assert.equal(documentStub.activeElement, teamToggleDom, 'successful disable returns focus to the switch in the restored picker')
+documentStub.activeElement = null
+teamOn.view.dispose()
+
+// With no recorded model selection, native DSH disables directly (no warning).
+const teamDirect = teamFixture('s-team-direct', { team: { enabled: true }, modelSelection: { lastUsed: null } })
+let directTree = await settle(teamDirect.view)
+assert.equal(byClass(directTree, 'dsh-pw-chip-team').length, 1, 'enabled team is visible even while the picker is closed')
+byClass(directTree, 'dsh-pw-chip')[0].props.onClick()
+directTree = await settle(teamDirect.view)
+teamRemoteResponder = function (sid, enabled) {
+  teamDirect.host.team = { ...teamDirect.host.team, enabled }
+  return Promise.resolve({ ok: true })
+}
+const directCallsBefore = teamRemoteCalls.length
+byClass(directTree, 'dsh-pw-team')[0].props.onClick()
+let directPendingTree = await teamDirect.view.render()
+assert.equal(teamRemoteCalls.length, directCallsBefore + 1)
+assert.deepEqual(teamRemoteCalls.at(-1), { sessionId: 's-team-direct', enabled: false })
+assert.equal(byClass(directPendingTree, 'dsh-pw-card')[0].props.role, 'dialog')
+assert.equal(byClass(directPendingTree, 'dsh-pw-team-confirm').length, 0, 'no warning appears when no model was used in this conversation')
+assert.equal(byClass(directPendingTree, 'dsh-pw-team')[0].props.disabled, true)
+await flush(40)
+directTree = await settle(teamDirect.view)
+assert.equal(byClass(directTree, 'dsh-pw-team')[0].props['aria-checked'], 'false')
+assert.equal(teamDirect.host.team.enabled, false)
+assert.equal(byClass(directTree, 'dsh-pw-card')[0].props.role, 'dialog')
+
+// Direct disable has the same optimistic contract without a warning. Its failed
+// flush also retries the SAME selection (off), not the inverse.
+teamRemoteResponder = function (sid, enabled) {
+  teamDirect.host.team = { ...teamDirect.host.team, enabled }
+  return Promise.resolve({ ok: true })
+}
+byClass(directTree, 'dsh-pw-team')[0].props.onClick()
+await flush(40)
+directTree = await settle(teamDirect.view, 6)
+assert.equal(teamDirect.host.team.enabled, true, 're-enable succeeds before exercising the direct-off failure')
+let settleDirectDisable = null
+teamRemoteResponder = function (sid, enabled) {
+  assert.equal(enabled, false, 'a direct disable requests no native change')
+  teamDirect.host.team = { ...teamDirect.host.team, enabled: false }
+  return new Promise(function (resolve) { settleDirectDisable = resolve })
+}
+const directFailureCalls = teamRemoteCalls.length
+byClass(directTree, 'dsh-pw-team')[0].props.onClick()
+let directFailBusy = await teamDirect.view.render()
+assert.equal(teamRemoteCalls.length, directFailureCalls + 1)
+assert.equal(teamDirect.host.team.enabled, false, 'the native projection records off before the flush resolves')
+assert.equal(byClass(directFailBusy, 'dsh-pw-team')[0].props['aria-checked'], 'false')
+assert.equal(byClass(directFailBusy, 'dsh-pw-team')[0].props.disabled, true)
+assert.equal(byClass(directFailBusy, 'dsh-pw-team-confirm').length, 0, 'the direct path never opens a confirmation merely because flush is slow')
+documentStub.activeElement = null
+settleDirectDisable({ ok: false, error: { message: 'Write denied' } })
+await flush(40)
+directTree = await settle(teamDirect.view, 6)
+let directFailAlert = byClass(directTree, 'dsh-pw-team-error')[0]
+assert.ok(directFailAlert, 'a direct disable whose flush fails leaves an inline alert')
+assert.equal(text(byClass(directFailAlert, 'dsh-pw-team-error-text')[0]), '无法确认智能体团队协作设置已保存，请重试：Write denied')
+assert.equal(byClass(directTree, 'dsh-pw-team')[0].props['aria-checked'], 'false')
+assert.equal(byClass(directTree, 'dsh-pw-team')[0].props.disabled, false)
+let directRetry = byClass(directFailAlert, 'dsh-pw-team-retry')[0]
+assert.ok(directRetry, 'the direct failure offers Retry')
+teamRemoteResponder = function (sid, enabled) {
+  assert.equal(enabled, false, 'direct Retry must flush the original off selection rather than switch Team back on')
+  return Promise.resolve({ ok: true })
+}
+directRetry.props.onClick()
+await flush(40)
+directTree = await settle(teamDirect.view, 6)
+assert.equal(teamRemoteCalls.length, directFailureCalls + 2)
+assert.equal(teamRemoteCalls.at(-1).enabled, false)
+assert.equal(byClass(directTree, 'dsh-pw-team')[0].props['aria-checked'], 'false')
+assert.equal(byClass(directTree, 'dsh-pw-team-error').length, 0, 'a successful direct retry clears its alert')
+assert.equal(byClass(directTree, 'dsh-pw-team-confirm').length, 0)
+teamDirect.view.dispose()
+teamRemoteResponder = null
+
+// Enabling is effective before flush. A persistence failure keeps that selection
+// on, stays next to its switch, and retries the SAME value instead of undoing it.
+// Also check a thrown transport rejection uses the same localized path.
+const teamFail = teamFixture('s-team-enable-error')
+let teamFailTree = await settle(teamFail.view)
+byClass(teamFailTree,'dsh-pw-chip')[0].props.onClick()
+teamFailTree = await settle(teamFail.view)
+let settleEnableFailure = null
+teamRemoteResponder = function (sid, enabled) {
+  teamFail.host.team = { ...teamFail.host.team, enabled }
+  return new Promise(function (resolve) { settleEnableFailure = resolve })
+}
+let failRowDom = { disabled: false, focus() { documentStub.activeElement = this } }
+let failRow = byClass(teamFailTree, 'dsh-pw-team')[0]
+failRow.props.ref.current = failRowDom
+documentStub.activeElement = failRowDom
+failRow.props.onClick()
+let pendingFailTree = await teamFail.view.render()
+assert.equal(teamFail.host.team.enabled, true, 'enabling is effective before its flush settles')
+let pendingFailRow = byClass(pendingFailTree, 'dsh-pw-team')[0]
+assert.equal(pendingFailRow.props['aria-checked'], 'true', 'the switch reports the active native selection while busy')
+assert.equal(pendingFailRow.props['aria-busy'], 'true')
+assert.equal(pendingFailRow.props.disabled, true)
+assert.equal(byClass(pendingFailTree, 'dsh-pw-team-error').length, 0, 'a pending request never shows an old error')
+documentStub.activeElement = null
+settleEnableFailure({ ok: false, error: { message: 'Team service offline' } })
+await flush(40)
+teamFailTree = await settle(teamFail.view, 6)
+let inlineTeamAlert = byClass(teamFailTree, 'dsh-pw-team-error')[0]
+assert.ok(inlineTeamAlert, 'enabling failure stays adjacent to its switch')
+assert.equal(inlineTeamAlert.props.role, 'alert')
+const inlineErrorText = text(byClass(inlineTeamAlert, 'dsh-pw-team-error-text')[0])
+assert.equal(inlineErrorText, '无法确认智能体团队协作设置已保存，请重试：Team service offline')
+assert.equal(inlineTeamAlert.props.title, inlineErrorText)
+let retryTeamButton = byClass(inlineTeamAlert, 'dsh-pw-team-retry')[0]
+assert.ok(retryTeamButton, 'an enable failure offers an explicit retry of the same value')
+assert.equal(text(retryTeamButton), '重试')
+assert.equal(retryTeamButton.props.disabled, false)
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props['aria-checked'], 'true', 'the switch reflects the still-effective selection rather than pretending it was rolled back')
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props.disabled, false)
+assert.equal(documentStub.activeElement, failRowDom, 'the switch regains focus after its initial failure')
+maybePreview('team-enable-error', teamFailTree)
+// The failure happened after the user closed the non-modal picker. It must not
+// disappear into a closed portal or get erased by reopening the card.
+documentStub.dispatch('pointerdown', { target: {} })
+await flush(300)
+let closedTeamFailTree = await settle(teamFail.view)
+assert.equal(byClass(closedTeamFailTree, 'dsh-pw-card').length, 0, 'a non-modal save permits closing the picker while pending')
+byClass(closedTeamFailTree, 'dsh-pw-chip')[0].props.onClick()
+teamFailTree = await settle(teamFail.view)
+assert.equal(byClass(teamFailTree, 'dsh-pw-team-error').length, 1, 'reopening after a failure while closed still shows the unconsumed alert')
+assert.equal(text(byClass(teamFailTree, 'dsh-pw-team-error-text')[0]), inlineErrorText)
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+retryTeamButton = byClass(teamFailTree, 'dsh-pw-team-retry')[0]
+assert.ok(retryTeamButton, 'the retained failure also retains its explicit Retry action')
+teamRemoteResponder = function (sid, enabled) {
+  assert.equal(enabled, true, 'Retry repeats the original enable instead of flipping the active selection off')
+  return Promise.reject(new Error('Network lost'))
+}
+let retryTeamDom = { disabled: false, focus() { documentStub.activeElement = this } }
+retryTeamButton.props.ref.current = retryTeamDom
+documentStub.activeElement = retryTeamDom
+retryTeamButton.props.onClick()
+let retryEnableBusyTree = await teamFail.view.render()
+assert.equal(byClass(retryEnableBusyTree, 'dsh-pw-team-error').length, 0, 'Retry clears the alert immediately while saving')
+assert.equal(byClass(retryEnableBusyTree, 'dsh-pw-team-retry').length, 0, 'there is only one retry while its request is in flight')
+assert.equal(byClass(retryEnableBusyTree, 'dsh-pw-team')[0].props['aria-busy'], 'true')
+assert.equal(byClass(retryEnableBusyTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+documentStub.activeElement = null
+await flush(40)
+teamFailTree = await settle(teamFail.view, 6)
+inlineTeamAlert = byClass(teamFailTree, 'dsh-pw-team-error')[0]
+assert.equal(text(byClass(inlineTeamAlert, 'dsh-pw-team-error-text')[0]), '无法确认智能体团队协作设置已保存，请重试：Network lost', 'a thrown remote failure is kept verbatim after the localized prefix')
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props.disabled, false, 'a rejected promise does not leave the row stuck busy')
+retryTeamButton = byClass(teamFailTree, 'dsh-pw-team-retry')[0]
+let retryTeamSuccessDom = { disabled: false, focus() { documentStub.activeElement = this } }
+retryTeamButton.props.ref.current = retryTeamSuccessDom
+teamRemoteResponder = function (sid, enabled) {
+  assert.equal(enabled, true)
+  teamFail.host.team = { ...teamFail.host.team, enabled }
+  return Promise.resolve({ ok: true })
+}
+const retryCallsBeforeSuccess = teamRemoteCalls.length
+retryTeamButton.props.onClick()
+await flush(40)
+teamFailTree = await settle(teamFail.view, 6)
+assert.equal(teamRemoteCalls.length, retryCallsBeforeSuccess + 1)
+assert.deepEqual(teamRemoteCalls.at(-1), { sessionId: 's-team-enable-error', enabled: true })
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+assert.equal(byClass(teamFailTree, 'dsh-pw-team')[0].props.disabled, false)
+assert.equal(byClass(teamFailTree, 'dsh-pw-team-error').length, 0, 'a successful retry clears the inline alert')
+assert.equal(byClass(teamFailTree, 'dsh-pw-chip-team').length, 1)
+teamFail.view.dispose()
+teamRemoteResponder = null
+teamRemoteResponder = null
+
+// Child sessions never receive the toggle. Missing session hooks also fail closed
+// rather than risking the control on a subagent whose projection can still exist.
+for (const fixture of [
+  { id: 's-team-child-addressed', child: true },
+  { id: 's-team-child-listed', listChild: true },
+  { id: 's-team-child-no-hooks', noSessionHooks: true },
+]) {
+  const hiddenTeam = teamFixture(fixture.id, { team: { enabled: true }, modelSelection: { lastUsed: 'astra-history' }, ...fixture })
+  let hiddenTree = await settle(hiddenTeam.view)
+  assert.equal(byClass(hiddenTree, 'dsh-pw-chip-team').length, 0, fixture.id + ': child has no enabled trigger cue')
+  byClass(hiddenTree, 'dsh-pw-chip')[0].props.onClick()
+  hiddenTree = await settle(hiddenTeam.view)
+  assert.equal(byClass(hiddenTree, 'dsh-pw-team').length, 0, fixture.id + ': no team row is shown')
+  assert.equal(byClass(hiddenTree, 'dsh-pw-card')[0].props.role, 'dialog')
+  hiddenTeam.view.dispose()
+}
+
+// Native lock / missing selection / missing bridge all fail closed. They do not
+// hide an otherwise known capability: users can still see what is enabled, but
+// the disabled whole-row control explains its state via the standard semantics.
+const teamLocked = teamFixture('s-team-locked', { team: { enabled: true }, locked: true, modelSelection: { lastUsed: 'astra-history' } })
+let lockedTree = await settle(teamLocked.view)
+byClass(lockedTree, 'dsh-pw-chip')[0].props.onClick()
+lockedTree = await settle(teamLocked.view)
+assert.equal(byClass(lockedTree, 'dsh-pw-team')[0].props.disabled, true)
+assert.equal(byClass(lockedTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+teamLocked.view.dispose()
+const teamNoSelection = teamFixture('s-team-unknown-selection', { team: { enabled: false }, modelSelection: undefined })
+let unknownTree = await settle(teamNoSelection.view)
+byClass(unknownTree, 'dsh-pw-chip')[0].props.onClick()
+unknownTree = await settle(teamNoSelection.view)
+assert.equal(byClass(unknownTree, 'dsh-pw-team')[0].props.disabled, true, 'an unknown model selection prevents changing team mode')
+teamNoSelection.view.dispose()
+const teamNoSetter = teamFixture('s-team-no-setter', { team: { enabled: false }, noSetter: true })
+let noSetterTree = await settle(teamNoSetter.view)
+byClass(noSetterTree, 'dsh-pw-chip')[0].props.onClick()
+noSetterTree = await settle(teamNoSetter.view)
+assert.equal(byClass(noSetterTree, 'dsh-pw-team')[0].props.disabled, true, 'without the optional remote bridge the row never pretends to save')
+teamNoSetter.view.dispose()
+
+// Integration with the one persistent surface: a team request also locks existing
+// footer actions, and successful enable adds the Team cue beside Persistent.
+const teamPersistent = teamFixture('s-team-persistent', { phase: 'active' })
+let persistentTeamTree = await settle(teamPersistent.view)
+byClass(persistentTeamTree, 'dsh-pw-chip')[0].props.onClick()
+persistentTeamTree = await settle(teamPersistent.view)
+assert.equal(byClass(persistentTeamTree, 'dsh-pw-team').length, 1)
+assert.equal(byClass(persistentTeamTree, 'dsh-pw-mode').length, 1, 'Agent Teams adds a row inside the existing picker, not another outer surface')
+const persistentFlat = flatten(persistentTeamTree)
+assert.ok(persistentFlat.indexOf(byClass(persistentTeamTree, 'dsh-pw-team')[0]) < persistentFlat.findIndex((node) => String(node.props.className || '').split(/\s+/).includes('dsh-pw-mode')), 'the team row sits above the quiet persistent footer')
+let resolvePersistentTeam = null
+teamRemoteResponder = function () { return new Promise(function (resolve) { resolvePersistentTeam = resolve }) }
+byClass(persistentTeamTree, 'dsh-pw-team')[0].props.onClick()
+let persistentBusyTeamTree = await teamPersistent.view.render()
+assert.equal(byClass(persistentBusyTeamTree, 'dsh-pw-team')[0].props.disabled, true)
+assert.ok(byClass(persistentBusyTeamTree, 'dsh-pw-mode-btn').every((node) => node.props.disabled === true), 'footer Pause/Exit are serialized with a native team save')
+assert.equal(byClass(persistentBusyTeamTree, 'dsh-pw-inf')[0].props.disabled, true)
+resolvePersistentTeam({ ok: true })
+teamPersistent.host.team = { ...teamPersistent.host.team, enabled: true }
+await flush(40)
+persistentTeamTree = await settle(teamPersistent.view, 6)
+assert.equal(byClass(persistentTeamTree, 'dsh-pw-team')[0].props['aria-checked'], 'true')
+assert.ok(byClass(persistentTeamTree, 'dsh-pw-mode-btn').every((node) => node.props.disabled === false), 'footer actions unlock when the team request settles')
+assert.equal(byClass(persistentTeamTree, 'dsh-pw-chip-team').length, 1)
+assert.ok(text(byClass(persistentTeamTree, 'dsh-pw-chip')).includes('Team'))
+assert.ok(text(byClass(persistentTeamTree, 'dsh-pw-chip')).includes('Persistent'))
+maybePreview('team-persistent', persistentTeamTree)
+teamPersistent.view.dispose()
+teamRemoteResponder = null
 
 for (const cleanup of cleanups) cleanup()
 assert.equal(intervals.size, 0, 'all store intervals were released')

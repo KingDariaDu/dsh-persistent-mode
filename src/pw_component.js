@@ -22,6 +22,18 @@
         'power.error.generic': '操作失败：{message}',
         'power.noReasoning': '此模型没有可调推理强度',
         'power.mode.waitReason': '等待原因：{reason}',
+        'power.team.label': '开启智能体团队协作',
+        'power.team.trigger': 'Team',
+        'power.team.ariaSuffix': ' · Team 已开启',
+        'power.team.hint': '共享任务板协作 · token 开销更高',
+        'power.team.description': '通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。',
+        'power.team.failed': '无法确认智能体团队协作设置已保存，请重试：{message}',
+        'power.team.retry': '重试',
+        'power.team.disable.title': '确认关闭智能体团队协作？',
+        'power.team.disable.description': '对话过程中关闭智能体团队协作，将停止共享任务工具和团队协调指令。',
+        'power.team.disable.warning': '关闭后可能影响缓存复用、增加后续 token 用量与开销，并影响当前任务的协作效果。',
+        'power.team.disable.cancel': '取消',
+        'power.team.disable.confirm': '确认关闭',
       },
       en: {
         'power.loading': 'Loading model…',
@@ -46,6 +58,18 @@
         'power.error.generic': 'Action failed: {message}',
         'power.noReasoning': 'This model has no adjustable reasoning effort',
         'power.mode.waitReason': 'Reason: {reason}',
+        'power.team.label': 'Enable agent teamwork',
+        'power.team.trigger': 'Team',
+        'power.team.ariaSuffix': ' · Team on',
+        'power.team.hint': 'Shared task board · higher token costs',
+        'power.team.description': 'Coordinate work and progress across agents with a shared task board for better results on complex tasks, with correspondingly higher token costs.',
+        'power.team.failed': 'Could not confirm the agent teamwork setting was saved. Try again: {message}',
+        'power.team.retry': 'Retry',
+        'power.team.disable.title': 'Disable agent teamwork?',
+        'power.team.disable.description': 'Disabling agent teamwork during a conversation stops the use of shared task tools and team coordination instructions.',
+        'power.team.disable.warning': 'Disabling it may affect cache reuse, increase subsequent token usage and costs, and affect collaboration on the current task.',
+        'power.team.disable.cancel': 'Cancel',
+        'power.team.disable.confirm': 'Disable',
       },
     }
     Object.assign(DICTS.zh, POWER_DICTS.zh)
@@ -93,6 +117,20 @@
       const size = props && props.size ? props.size : 34
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 3.05, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
         h('path', { d: 'M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z' })
+      )
+    }
+
+    // Reuse the product's Agents glyph so the setting reads as the same feature
+    // in the composer chip and inside the custom picker.
+    function PowerAgentsIcon() {
+      return h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', strokeWidth: 1.15, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' },
+        h('rect', { x: '2.6', y: '3.35', width: '7.6', height: '5.4', rx: '1.8' }),
+        h('path', { d: 'M6.4 3.35V1.85' }),
+        h('circle', { cx: '5.05', cy: '6.05', r: '0.65', fill: 'currentColor', stroke: 'none' }),
+        h('circle', { cx: '7.75', cy: '6.05', r: '0.65', fill: 'currentColor', stroke: 'none' }),
+        h('path', { d: 'M2.15 13.85C2.15 11.45 4 10.45 6.4 10.45C8.8 10.45 10.65 11.45 10.65 13.85' }),
+        h('path', { d: 'M11.95 4.45H12.15C12.9 4.45 13.4 4.95 13.4 5.7V7.5C13.4 8.25 12.9 8.75 12.15 8.75H11.95' }),
+        h('path', { d: 'M11.9 10.95C13.05 11.3 13.8 12.2 13.85 13.85' })
       )
     }
 
@@ -220,6 +258,14 @@
       const closeTimer = React.useRef(null)
       const noticeTimer = React.useRef(null)
       const measureRef = React.useRef(null)
+      const teamToggleRef = React.useRef(null)
+      const teamCancelRef = React.useRef(null)
+      const teamConfirmRef = React.useRef(null)
+      const teamFocusRef = React.useRef(null)
+      const teamPendingRef = React.useRef(false)
+      const teamRetryRef = React.useRef(null)
+      const activeSessionRef = React.useRef(sessionId)
+      activeSessionRef.current = sessionId
       const [open, setOpen] = React.useState(false)
       const [leaving, setLeaving] = React.useState(false)
       const [view, setView] = React.useState('power')
@@ -230,6 +276,24 @@
       const [failure, setFailure] = React.useState('')
       const [position, setPosition] = React.useState(null)
       const [persistentNotice, setPersistentNotice] = React.useState(false)
+      const [teamPending, setTeamPending] = React.useState(false)
+      const [teamFailure, setTeamFailure] = React.useState('')
+      const [teamRetryAction, setTeamRetryAction] = React.useState(null)
+      const [confirmingTeamOff, setConfirmingTeamOff] = React.useState(false)
+
+      // Agent Teams is a root-session setting owned by the native projections.
+      // The optional hooks keep this picker compatible with DSH builds that do
+      // not expose the projection yet. Hook calls stay unconditional: the host
+      // either supplies them for the whole picker lifetime or never does.
+      const teamProjection = typeof props.useProjection === 'function' ? props.useProjection('agentTeam') : undefined
+      const modelSelection = typeof props.useProjection === 'function' ? props.useProjection('modelSelection') : undefined
+      const teamChildBySession = typeof props.useSession === 'function' ? props.useSession(function (snapshot) { return !!(snapshot && snapshot.subagent !== null) }) === true : false
+      const teamChildByList = typeof props.useSessions === 'function' ? props.useSessions(function (snapshot) { const row = snapshot && snapshot.byId ? snapshot.byId[sessionId] : null; return !!(row && row.origin === 'subagent') }) === true : false
+      const teamRowsObserved = typeof props.useSession === 'function' || typeof props.useSessions === 'function'
+      const teamVisible = !!sessionId && teamProjection !== undefined && teamProjection !== null && teamRowsObserved && !teamChildBySession && !teamChildByList
+      const teamEnabled = teamVisible && teamProjection.enabled === true
+      const teamSelectionKnown = modelSelection !== undefined && modelSelection !== null
+      const teamHasSetter = typeof props.pwTeamSetEnabled === 'function'
 
       const current = state.current
       const providerId = current ? current.provider : ''
@@ -262,8 +326,9 @@
       const persistentBusy = pmSnapshot.busy === true
       useSecondTick(persistent)
       const directoryPending = state.pending !== null && state.pending !== undefined
-      const effortLocked = props.locked === true || busySelf || directoryPending || persistentBusy
-      const modelChoiceBusy = props.locked === true || busySelf || directoryPending || persistentBusy
+      const effortLocked = props.locked === true || busySelf || directoryPending || persistentBusy || teamPending
+      const modelChoiceBusy = props.locked === true || busySelf || directoryPending || persistentBusy || teamPending
+      const teamLocked = props.locked === true || busySelf || directoryPending || persistentBusy || teamPending || !teamHasSetter || !teamSelectionKnown
       const loading = !directoryStore || !current
       const modelName = model && (model.name || model.id) ? (model.name || model.id) : (current && current.model ? current.model : t('power.loading'))
       const effortTier = (String(label).toLowerCase() === 'ultra' || String(activeOption && activeOption.effort).toLowerCase() === 'ultra') ? 'ultra' : (String(label).toLowerCase() === 'max' || String(activeOption && activeOption.effort).toLowerCase() === 'max') ? 'max' : 'standard'
@@ -297,6 +362,10 @@
         setPosition(null)
         pointerRef.current = null
         setPersistentNotice(false)
+        setTeamFailure('')
+        setTeamRetryAction(null)
+        setConfirmingTeamOff(false)
+        teamFocusRef.current = null
         if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null }
         if (noticeTimer.current) { clearTimeout(noticeTimer.current); noticeTimer.current = null }
       }, [sessionId])
@@ -329,6 +398,28 @@
       }, [persistentBusy, persistent, open])
 
 
+      // A switch click opens its warning with the safe action focused. After a
+      // native busy-disabled control drops focus, restore it to the action that
+      // was taken: the switch, Cancel, or the retry button after a failed save.
+      React.useEffect(function () {
+        if (!open || teamPending) return undefined
+        const requested = teamFocusRef.current
+        if (!requested) return undefined
+        teamFocusRef.current = null
+        const frame = requestAnimationFrame(function () {
+          let target = null
+          if (requested === 'cancel' && confirmingTeamOff) target = teamCancelRef.current
+          else if (requested === 'confirm' && confirmingTeamOff) target = teamConfirmRef.current
+          else if (requested === 'retry' && teamRetryAction !== null) target = teamRetryRef.current
+          else if (teamVisible) target = teamToggleRef.current
+          if ((!target || target.disabled === true) && teamVisible) target = teamToggleRef.current
+          if ((!target || target.disabled === true) && confirmingTeamOff) target = teamCancelRef.current
+          if (!target || target.disabled === true || typeof target.focus !== 'function') return
+          try { target.focus({ preventScroll: true }) } catch (error) { try { target.focus() } catch (ignored) {} }
+        })
+        return function () { cancelAnimationFrame(frame) }
+      }, [open, teamPending, confirmingTeamOff, teamEnabled, teamVisible, teamFailure, teamRetryAction])
+
       React.useEffect(function () {
         return function () {
           if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null }
@@ -342,6 +433,8 @@
         setLeaving(false)
         setPreview(null)
         setFailure('')
+        setConfirmingTeamOff(false)
+        teamFocusRef.current = null
         setView('power')
         setViewRevision(0)
         setPosition(null)
@@ -401,7 +494,7 @@
         })
       }
       measureRef.current = measure
-      React.useLayoutEffect(function () { if (open) measure() })
+      React.useLayoutEffect(function () { if (open) measure() }, [open, confirmingTeamOff])
 
       React.useEffect(function () {
         if (!open) return undefined
@@ -423,6 +516,7 @@
       React.useEffect(function () {
         if (!open || leaving) return undefined
         const onPointerDown = function (event) {
+          if (confirmingTeamOff) return
           const target = event.target
           if (rootRef.current && rootRef.current.contains(target)) return
           if (popRef.current && popRef.current.contains(target)) return
@@ -430,20 +524,82 @@
         }
         document.addEventListener('pointerdown', onPointerDown, true)
         return function () { document.removeEventListener('pointerdown', onPointerDown, true) }
-      }, [open, leaving, motion])
+      }, [open, leaving, motion, confirmingTeamOff])
 
       React.useEffect(function () {
         if (!open) return undefined
         const onKeyDown = function (event) {
+          // The confirmation replaces the non-modal picker with an alertdialog.
+          // Keep Tab inside its two decisions even while saving disables both.
+          if (confirmingTeamOff && event.key === 'Tab') {
+            event.preventDefault()
+            const cancel = teamCancelRef.current
+            const confirm = teamConfirmRef.current
+            const available = function (button) { return button && button.disabled !== true && typeof button.focus === 'function' }
+            let target = popRef.current
+            if (!teamPendingRef.current) {
+              if (available(cancel) && available(confirm)) {
+                target = document.activeElement === cancel ? confirm : document.activeElement === confirm ? cancel : event.shiftKey ? confirm : cancel
+              } else if (available(cancel)) target = cancel
+              else if (available(confirm)) target = confirm
+            }
+            if (target && typeof target.focus === 'function') {
+              try { target.focus({ preventScroll: true }) } catch (error) { try { target.focus() } catch (ignored) {} }
+            }
+            return
+          }
           if (event.key !== 'Escape') return
           event.preventDefault()
           event.stopPropagation()
+          if (confirmingTeamOff) {
+            if (!teamPendingRef.current) {
+              teamFocusRef.current = 'toggle'
+              setConfirmingTeamOff(false)
+              setTeamFailure('')
+            }
+            return
+          }
           if (view === 'models' && !leaving) { showView('power'); return }
           closeCard(true)
         }
         document.addEventListener('keydown', onKeyDown, true)
         return function () { document.removeEventListener('keydown', onKeyDown, true) }
-      }, [open, view, leaving, motion])
+      }, [open, view, leaving, motion, confirmingTeamOff])
+
+      // Unlike the picker, the warning is a true modal layer: pointers, wheel,
+      // and unrelated shortcuts must not reach the conversation underneath it.
+      // Tab and Escape still reach the document handler above for their actions.
+      React.useEffect(function () {
+        if (!open || !confirmingTeamOff) return undefined
+        const outsideCard = function (event) {
+          const card = popRef.current
+          return !card || typeof card.contains !== 'function' || !card.contains(event.target)
+        }
+        const onPointer = function (event) {
+          if (!outsideCard(event)) return
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        const onWheel = function (event) {
+          if (!outsideCard(event)) return
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        const onKey = function (event) {
+          if (event.key === 'Escape' || event.key === 'Tab') return
+          event.stopPropagation()
+        }
+        window.addEventListener('pointerdown', onPointer, true)
+        window.addEventListener('mousedown', onPointer, true)
+        window.addEventListener('wheel', onWheel, { capture: true, passive: false })
+        window.addEventListener('keydown', onKey, true)
+        return function () {
+          window.removeEventListener('pointerdown', onPointer, true)
+          window.removeEventListener('mousedown', onPointer, true)
+          window.removeEventListener('wheel', onWheel, true)
+          window.removeEventListener('keydown', onKey, true)
+        }
+      }, [open, confirmingTeamOff])
 
       React.useEffect(function () {
         if (!open || leaving) return undefined
@@ -501,7 +657,7 @@
       }
 
       async function togglePersistent() {
-        if (persistentBusy || !sessionId) return
+        if (persistentBusy || teamPendingRef.current || !sessionId) return
         const wasPersistent = persistent
         setFailure('')
         try {
@@ -526,6 +682,76 @@
         } catch (error) {
           fail(t('power.error.generic', { message: messageOf(error) }))
         }
+      }
+
+      // Team mode shares the native projection but sits inside this picker's own
+      // popover. Turning it on mirrors the native direct call. Turning it off
+      // during a conversation requires the same explicit warning, including for
+      // a model selection already recorded in history (modelSelection.lastUsed).
+      async function applyTeamMode(enabled) {
+        if (teamPendingRef.current || typeof props.pwTeamSetEnabled !== 'function' || !sessionId) return
+        const targetSession = sessionId
+        teamPendingRef.current = true
+        setTeamPending(true)
+        setTeamFailure('')
+        setTeamRetryAction(null)
+        try {
+          const result = await props.pwTeamSetEnabled(targetSession, enabled)
+          if (activeSessionRef.current !== targetSession) return
+          if (!result || result.ok !== true) {
+            const message = result && result.error !== undefined && result.error !== null ? messageOf(result.error) : t('status.unavailable')
+            setTeamFailure(message)
+            setTeamRetryAction(enabled)
+            return
+          }
+          setConfirmingTeamOff(false)
+          setTeamFailure('')
+          setTeamRetryAction(null)
+        } catch (error) {
+          if (activeSessionRef.current !== targetSession) return
+          setTeamFailure(messageOf(error))
+          setTeamRetryAction(enabled)
+        } finally {
+          teamPendingRef.current = false
+          setTeamPending(false)
+        }
+      }
+
+      function toggleTeam(event) {
+        if (teamPendingRef.current || teamLocked || !teamVisible) return
+        if (teamEnabled) {
+          if (teamSelectionKnown && modelSelection.lastUsed !== null) {
+            teamFocusRef.current = 'cancel'
+            setTeamFailure('')
+            setConfirmingTeamOff(true)
+            return
+          }
+          teamFocusRef.current = 'toggle'
+          void applyTeamMode(false)
+          return
+        }
+        teamFocusRef.current = 'toggle'
+        void applyTeamMode(true)
+      }
+
+      function cancelTeamDisable() {
+        if (teamPendingRef.current || teamPending) return
+        teamFocusRef.current = 'toggle'
+        setConfirmingTeamOff(false)
+        setTeamFailure('')
+        setTeamRetryAction(null)
+      }
+
+      function confirmTeamDisable() {
+        if (teamPendingRef.current) return
+        teamFocusRef.current = 'confirm'
+        void applyTeamMode(false)
+      }
+
+      function retryTeamMode() {
+        if (teamPendingRef.current || teamRetryAction === null) return
+        teamFocusRef.current = 'retry'
+        void applyTeamMode(teamRetryAction)
       }
 
       function persistentModelAllowed(group, entry) {
@@ -648,17 +874,23 @@
       let triggerLabel = t('power.aria', { model: modelName, effort: label })
       if (persistent) triggerLabel = t('power.ariaPersistent', { model: modelName })
       else if (!hasSlider) triggerLabel = t('power.openModels', { model: modelName })
+      if (teamEnabled) triggerLabel += t('power.team.ariaSuffix')
       const chipText = persistent ? 'Persistent' : hasSlider ? label : null
+      // The native service logs the new selection before flush finishes, and keeps
+      // it active even when durability fails. The warning belongs to this request,
+      // not to the optimistic projection: a retry must flush the same value.
+      const showingTeamConfirmation = confirmingTeamOff
 
       const trigger = h('button', {
         ref: triggerRef, type: 'button', className: 'dsh-pw-chip',
         'aria-label': triggerLabel, 'aria-haspopup': 'dialog', 'aria-expanded': open && !leaving ? 'true' : 'false',
         'aria-controls': open ? 'dsh-pw-picker' : undefined,
         disabled: !ready || props.locked === true,
-        onClick: function () { if (open && !leaving) closeCard(false); else openCard() },
+        onClick: function () { if (confirmingTeamOff) return; if (open && !leaving) closeCard(false); else openCard() },
       },
         h('span', { className: 'dsh-pw-chip-bolt', 'aria-hidden': 'true' }, h(PowerBoltIcon)),
         h('span', { key: 'chip-model-' + modelName, className: 'dsh-pw-chip-name dsh-pw-text-enter' }, modelName),
+        teamEnabled ? h('span', { key: 'chip-team', className: 'dsh-pw-chip-team dsh-pw-text-enter' }, h(PowerAgentsIcon), t('power.team.trigger')) : null,
         chipText ? h('span', { key: 'chip-effort-' + chipText, className: 'dsh-pw-chip-effort dsh-pw-text-enter' + (persistent ? ' is-persistent' : '') }, chipText) : null,
         h(PowerChevronDown)
       )
@@ -763,9 +995,46 @@
             type: 'button', className: 'dsh-pw-inf', 'data-active': persistent ? 'true' : 'false',
             'data-tip': 'Persistent', 'aria-label': t(persistent ? 'power.persistentDisable' : 'power.persistentEnable'),
             'aria-pressed': persistent ? 'true' : 'false', 'aria-busy': persistentBusy ? 'true' : undefined,
-            disabled: persistentBusy || !sessionId,
+            disabled: persistentBusy || teamPending || !sessionId,
             onClick: function () { void togglePersistent() },
           }, h(PowerInfinityMark, { size: 34 }))
+        ) : null
+
+        const teamErrorText = teamFailure ? t('power.team.failed', { message: teamFailure }) : ''
+        const teamBlock = teamVisible ? h('div', { className: 'dsh-pw-team-block', 'data-dsh-agent-team-block': 'true' },
+          h('button', {
+            ref: teamToggleRef, type: 'button', className: 'dsh-pw-team', role: 'switch',
+            'aria-checked': teamEnabled ? 'true' : 'false', 'aria-label': t('power.team.label'),
+            'aria-describedby': 'dsh-pw-team-hint', 'aria-busy': teamPending ? 'true' : undefined,
+            title: t('power.team.description'), 'data-dsh-agent-team': 'true', disabled: teamLocked,
+            onClick: function (event) { toggleTeam(event) },
+          },
+            h('span', { className: 'dsh-pw-team-icon', 'aria-hidden': 'true' }, h(PowerAgentsIcon)),
+            h('span', { className: 'dsh-pw-team-copy' },
+              h('span', { className: 'dsh-pw-team-label' }, t('power.team.label')),
+              h('span', { id: 'dsh-pw-team-hint', className: 'dsh-pw-team-hint' }, t('power.team.hint'))
+            ),
+            h('span', { className: 'dsh-pw-team-switch', 'aria-hidden': 'true' }, h('span', { className: 'dsh-pw-team-thumb' }))
+          ),
+          teamErrorText ? h('div', { className: 'dsh-pw-team-error', role: 'alert', title: teamErrorText },
+            h('span', { className: 'dsh-pw-team-error-text' }, teamErrorText),
+            teamRetryAction !== null ? h('button', { ref: teamRetryRef, type: 'button', className: 'dsh-pw-team-retry', disabled: teamPending, onClick: retryTeamMode }, t('power.team.retry')) : null
+          ) : null
+        ) : null
+        const teamConfirmation = showingTeamConfirmation ? h('div', { key: 'view-team-confirm', className: 'dsh-pw-team-confirm', 'data-dsh-team-confirm': 'true' },
+          h('div', { className: 'dsh-pw-team-confirm-scroll' },
+            h('div', { className: 'dsh-pw-team-confirm-head' },
+              h('span', { className: 'dsh-pw-team-confirm-icon', 'aria-hidden': 'true' }, h(PowerAgentsIcon)),
+              h('div', { id: 'dsh-pw-team-confirm-title', className: 'dsh-pw-team-confirm-title', role: 'heading', 'aria-level': 3 }, t('power.team.disable.title'))
+            ),
+            h('p', { id: 'dsh-pw-team-confirm-description', className: 'dsh-pw-team-confirm-desc' }, t('power.team.disable.description')),
+            h('p', { id: 'dsh-pw-team-confirm-warning', className: 'dsh-pw-team-confirm-warning' }, t('power.team.disable.warning')),
+            teamErrorText ? h('div', { className: 'dsh-pw-team-confirm-error', role: 'alert', title: teamErrorText }, teamErrorText) : null
+          ),
+          h('div', { className: 'dsh-pw-team-confirm-actions' },
+            h('button', { ref: teamCancelRef, type: 'button', className: 'dsh-pw-team-confirm-btn is-cancel', disabled: teamPending, onClick: cancelTeamDisable }, t('power.team.disable.cancel')),
+            h('button', { ref: teamConfirmRef, type: 'button', className: 'dsh-pw-team-confirm-btn is-danger', disabled: teamPending, 'aria-busy': teamPending ? 'true' : undefined, onClick: confirmTeamDisable }, t('power.team.disable.confirm'))
+          )
         ) : null
 
         const showPersistentNotice = persistent && persistentNotice
@@ -812,14 +1081,16 @@
         }, modelName)]
 
         card = h('div', {
-          ref: popRef, id: 'dsh-pw-picker', role: 'dialog', 'aria-modal': 'false', tabIndex: -1,
-          className: 'dsh-pw-card', 'data-dsh-power-picker': 'power', 'data-persistent': persistent ? 'true' : 'false',
-          'data-tier': tier, 'data-idle-tier': effortTier,
+          key: 'team-dialog', ref: popRef, id: 'dsh-pw-picker', role: showingTeamConfirmation ? 'alertdialog' : 'dialog', 'aria-modal': showingTeamConfirmation ? 'true' : 'false', tabIndex: -1,
+          className: 'dsh-pw-card' + (showingTeamConfirmation ? ' dsh-pw-card--team-confirm' : ''), 'data-dsh-power-picker': 'power', 'data-persistent': persistent ? 'true' : 'false',
+          'data-tier': tier, 'data-idle-tier': effortTier, 'data-team-confirmation': showingTeamConfirmation ? 'true' : undefined,
+          'aria-labelledby': showingTeamConfirmation ? 'dsh-pw-team-confirm-title' : undefined,
+          'aria-describedby': showingTeamConfirmation ? 'dsh-pw-team-confirm-description dsh-pw-team-confirm-warning' : undefined,
           'data-field': showField ? 'true' : 'false',
           'data-exit': leaving ? 'true' : undefined, 'data-motion': motion,
           style: cardStyle,
         },
-          h('div', { key: 'view-power', className: 'dsh-pw-view dsh-pw-view--power', 'data-nav': viewRevision > 0 ? 'true' : undefined },
+          showingTeamConfirmation ? teamConfirmation : h('div', { key: 'view-power', className: 'dsh-pw-view dsh-pw-view--power', 'data-nav': viewRevision > 0 ? 'true' : undefined },
           h('div', { className: 'dsh-pw-head' },
             h('div', { className: 'dsh-pw-title-row' },
               h('button', {
@@ -840,11 +1111,12 @@
             h('div', { className: 'dsh-pw-sub' + (showPersistentNotice ? ' is-warning' : '') }, subContent)
           ),
           row,
+          teamBlock,
           (persistent && !hasSlider) ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter' }, t('power.noReasoning')) : null,
           failure ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter', role: 'alert' }, failure) : null
           ),
-          persistent ? h(PowerPersistentFooter, {
-            t: t, state: pmSnapshot.state, snapshot: pmSnapshot, store: pmStore,
+          (!showingTeamConfirmation && persistent) ? h(PowerPersistentFooter, {
+            t: t, state: pmSnapshot.state, snapshot: (teamPending && pmSnapshot.busy !== true) ? Object.assign({}, pmSnapshot, { busy: true }) : pmSnapshot, store: pmStore,
             primaryRef: footerPrimaryRef, stopRef: footerStopRef,
             onActionFocus: function (key, event) {
               const button = event && event.currentTarget
@@ -854,5 +1126,9 @@
         )
       }
 
-      return h('span', { ref: rootRef, className: 'dsh-pw-root', 'data-dsh-power-model': 'true' }, trigger, ReactDOM.createPortal(card, document.body))
+      const portalContent = showingTeamConfirmation ? [
+        h('div', { key: 'team-modal-backdrop', className: 'dsh-pw-team-backdrop', 'data-dsh-team-backdrop': 'true', 'aria-hidden': 'true' }),
+        card,
+      ] : card
+      return h('span', { ref: rootRef, className: 'dsh-pw-root', 'data-dsh-power-model': 'true' }, trigger, ReactDOM.createPortal(portalContent, document.body))
     }

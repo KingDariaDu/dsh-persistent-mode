@@ -937,6 +937,16 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         let translate = fallbackTranslator()
         const t = (key, params) => translate(key, params)
+        let teamSetEnabled = null
+
+        // Agent Teams stays a native host capability. Peek at its optional remote
+        // service only; the picker hides its row when the native projection is
+        // absent and never talks to the network directly.
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['remote', 'remote:agentTeams'], (scope) => {
+            teamSetEnabled = (sessionId, enabled) => scope.remote.agentTeams.setEnabled(sessionId, enabled)
+          })
+        }
 
         ctx.effect(() => {
           let dispose = noop

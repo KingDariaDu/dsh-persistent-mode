@@ -150,3 +150,62 @@ body[data-ds-dark-theme] .dsh-pw-mode-btn.is-primary:hover:not(:disabled){border
 .dsh-pw-mode-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}
 .dsh-pw-mode-btn:disabled{opacity:.45;cursor:default}
 @media (max-width:416px){.dsh-pw-mode{flex-wrap:wrap;gap:10px 12px}.dsh-pw-mode-copy{flex:1 1 100%}.dsh-pw-mode-actions{margin-left:auto}}
+/* Agent Teams uses the same blue as the native trigger. The row is the hit target;
+   the right-hand native-proportion switch is its visible state, not a nested button. */
+.dsh-pw-chip-team,.dsh-pw-chip-team.dsh-pw-text-enter{display:inline-flex;align-items:center;gap:3px;flex:none;font-size:12px;line-height:20px;font-weight:500;letter-spacing:0;white-space:nowrap;color:var(--dsw-alias-button-info-fill,#4176e6)}
+body[data-ds-dark-theme] .dsh-pw-chip-team{color:#7aaaff}
+.dsh-pw-chip-team svg{display:block;width:14px;height:14px}
+.dsh-pw-card{--pw-team-accent:#4176e6;--pw-team-soft:rgba(65,118,230,.065);--pw-team-soft-hover:rgba(65,118,230,.10);--pw-team-border:rgba(65,118,230,.19);--pw-team-border-hover:rgba(65,118,230,.28);--pw-team-surface:rgba(36,28,58,.026);--pw-team-edge:rgba(36,28,58,.075);--pw-team-edge-hover:rgba(36,28,58,.13);--pw-team-switch-off:#d0d1d6;--pw-team-thumb:#ffffff;--pw-team-warn:#8b5a12;--pw-team-warn-bg:rgba(180,121,30,.095);--pw-team-danger:#b83b4d;--pw-team-danger-hover:#a62e40;--pw-team-danger-fg:#ffffff;--pw-team-cancel-border:rgba(36,28,58,.13);--pw-team-cancel-bg:rgba(36,28,58,.035);--pw-team-cancel-hover:rgba(36,28,58,.075)}
+body[data-ds-dark-theme] .dsh-pw-card{--pw-team-accent:#7aaaff;--pw-team-soft:rgba(122,170,255,.105);--pw-team-soft-hover:rgba(122,170,255,.145);--pw-team-border:rgba(122,170,255,.23);--pw-team-border-hover:rgba(122,170,255,.34);--pw-team-surface:rgba(255,255,255,.032);--pw-team-edge:rgba(255,255,255,.085);--pw-team-edge-hover:rgba(255,255,255,.15);--pw-team-switch-off:#4a4b52;--pw-team-thumb:#ffffff;--pw-team-warn:#f0c47a;--pw-team-warn-bg:rgba(240,189,109,.10);--pw-team-danger:#c3485a;--pw-team-danger-hover:#c13d51;--pw-team-danger-fg:#ffffff;--pw-team-cancel-border:rgba(255,255,255,.15);--pw-team-cancel-bg:rgba(255,255,255,.045);--pw-team-cancel-hover:rgba(255,255,255,.09)}
+.dsh-pw-team-block{margin-top:16px}
+.dsh-pw-team{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:52px;margin:0;padding:9px 12px 9px 10px;border:1px solid var(--pw-team-edge);border-radius:14px;background:var(--pw-team-surface);color:var(--pw-text);font:inherit;text-align:left;cursor:pointer;outline:none;-webkit-user-select:none;user-select:none}
+.dsh-pw-team:hover:not(:disabled){border-color:var(--pw-team-edge-hover);background:rgba(36,28,58,.05)}
+body[data-ds-dark-theme] .dsh-pw-team:hover:not(:disabled){background:rgba(255,255,255,.058)}
+.dsh-pw-team[aria-checked="true"]{border-color:var(--pw-team-border);background:var(--pw-team-soft)}
+.dsh-pw-team[aria-checked="true"]:hover:not(:disabled){border-color:var(--pw-team-border-hover);background:var(--pw-team-soft-hover)}
+.dsh-pw-team:focus-visible{box-shadow:0 0 0 2px var(--pw-surface),0 0 0 4px var(--pw-focus)}
+.dsh-pw-team:disabled{cursor:default}
+.dsh-pw-team:disabled .dsh-pw-team-icon,.dsh-pw-team:disabled .dsh-pw-team-switch{opacity:.5}
+.dsh-pw-team-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:rgba(36,28,58,.055);color:var(--pw-subtitle)}
+body[data-ds-dark-theme] .dsh-pw-team-icon{background:rgba(255,255,255,.065)}
+.dsh-pw-team[aria-checked="true"] .dsh-pw-team-icon{background:rgba(65,118,230,.115);color:var(--pw-team-accent)}
+body[data-ds-dark-theme] .dsh-pw-team[aria-checked="true"] .dsh-pw-team-icon{background:rgba(122,170,255,.14)}
+.dsh-pw-team-icon svg{display:block;width:19px;height:19px}
+.dsh-pw-team-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:1px}
+.dsh-pw-team-label{font-size:13px;line-height:19px;font-weight:500;letter-spacing:-.005em;color:var(--pw-text)}
+.dsh-pw-team-hint{font-size:12px;line-height:17px;font-weight:400;color:var(--pw-subtitle);overflow-wrap:anywhere}
+.dsh-pw-team-switch{position:relative;display:block;box-sizing:border-box;flex:none;width:36px;height:20px;border-radius:999px;background:var(--pw-team-switch-off);box-shadow:inset 0 0 0 1px rgba(0,0,0,.035)}
+.dsh-pw-team[aria-checked="true"] .dsh-pw-team-switch{background:var(--pw-team-accent);box-shadow:none}
+.dsh-pw-team-thumb{position:absolute;left:2px;top:2px;display:block;width:16px;height:16px;border-radius:50%;background:var(--pw-team-thumb);box-shadow:0 1px 2px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.04)}
+.dsh-pw-team[aria-checked="true"] .dsh-pw-team-thumb{transform:translateX(16px)}
+.dsh-pw-team-error{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:7px;padding:0 11px;font-size:12px;line-height:17px;overflow-wrap:anywhere;color:#b43748}
+body[data-ds-dark-theme] .dsh-pw-team-error{color:#ff969e}
+.dsh-pw-team-error-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.dsh-pw-team-retry{flex:none;padding:1px 6px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12px;line-height:17px;font-weight:600;cursor:pointer;outline:none}
+.dsh-pw-team-retry:hover:not(:disabled){background:rgba(180,55,72,.09)}
+.dsh-pw-team-retry:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}
+.dsh-pw-team-retry:disabled{opacity:.5;cursor:default}
+.dsh-pw-team-backdrop{position:fixed;inset:0;z-index:2147482999;background:rgba(18,22,34,.16)}
+body[data-ds-dark-theme] .dsh-pw-team-backdrop{background:rgba(0,0,0,.32)}
+/* Disabling mid-conversation is a warning, not a routine picker step. It takes
+   the picker's own place so the conversation and its native modals stay untouched. */
+.dsh-pw-card--team-confirm{display:flex;flex-direction:column;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:0;overflow:hidden}
+.dsh-pw-team-confirm{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0}
+.dsh-pw-team-confirm-scroll{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;padding:24px 24px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dsh-pw-team-confirm-head{display:flex;align-items:center;gap:12px;margin-bottom:13px}
+.dsh-pw-team-confirm-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:var(--pw-team-warn-bg);color:var(--pw-team-warn)}
+.dsh-pw-team-confirm-icon svg{display:block;width:22px;height:22px}
+.dsh-pw-team-confirm-title{flex:1;min-width:0;font-size:16px;line-height:24px;font-weight:600;letter-spacing:-.01em;color:var(--pw-text)}
+.dsh-pw-team-confirm-desc{margin:0;font-size:13px;line-height:20px;font-weight:400;color:var(--pw-text)}
+.dsh-pw-team-confirm-warning{margin:11px 0 0;padding:10px 12px;border:1px solid rgba(180,121,30,.16);border-radius:11px;background:var(--pw-team-warn-bg);font-size:12px;line-height:18px;font-weight:400;color:var(--pw-team-warn)}
+body[data-ds-dark-theme] .dsh-pw-team-confirm-warning{border-color:rgba(240,189,109,.17)}
+.dsh-pw-team-confirm-error{margin-top:10px;font-size:12px;line-height:18px;overflow-wrap:anywhere;color:#b43748}
+body[data-ds-dark-theme] .dsh-pw-team-confirm-error{color:#ff969e}
+.dsh-pw-team-confirm-actions{display:flex;flex:none;align-items:center;justify-content:flex-end;gap:8px;margin-top:20px;padding:0 24px 22px}
+.dsh-pw-team-confirm-btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 15px;border:1px solid transparent;border-radius:999px;font:inherit;font-size:12.5px;line-height:18px;font-weight:500;white-space:nowrap;cursor:pointer;outline:none}
+.dsh-pw-team-confirm-btn.is-cancel{border-color:var(--pw-team-cancel-border);background:var(--pw-team-cancel-bg);color:var(--pw-text)}
+.dsh-pw-team-confirm-btn.is-cancel:hover:not(:disabled){background:var(--pw-team-cancel-hover)}
+.dsh-pw-team-confirm-btn.is-danger{border-color:transparent;background:var(--pw-team-danger);color:var(--pw-team-danger-fg)}
+.dsh-pw-team-confirm-btn.is-danger:hover:not(:disabled){background:var(--pw-team-danger-hover)}
+.dsh-pw-team-confirm-btn:focus-visible{box-shadow:0 0 0 2px var(--pw-surface),0 0 0 4px var(--pw-focus)}
+.dsh-pw-team-confirm-btn:disabled{opacity:.5;cursor:default}
