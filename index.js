@@ -323,6 +323,8 @@ class PersistentModeService {
     this.records = new Map()
     this.lastStops = new Map()
     this.deadlineTimers = new Map()
+    this.goalRetryTimers = new Map()
+    this.goalRetryBackoff = new Map()
     this.restTimers = new Map()
     this.pendingTimers = new Map()
     this.pendingRunning = new Set()
@@ -737,6 +739,26 @@ class PersistentModeService {
     this.restTimers.delete(sessionId)
   }
 
+  clearGoalRetry(sessionId, resetBackoff = false) {
+    const timer = this.goalRetryTimers.get(sessionId)
+    if (timer) { clearTimeout(timer); this.goalRetryTimers.delete(sessionId) }
+    if (resetBackoff) this.goalRetryBackoff.delete(sessionId)
+  }
+
+  scheduleGoalRetry(sessionId) {
+    if (this.disposed || this.goalRetryTimers.has(sessionId) || !this.records.has(sessionId)) return
+    const delay = this.goalRetryBackoff.get(sessionId) ?? 1000
+    this.goalRetryBackoff.set(sessionId, Math.min(delay * 2, 60000))
+    const timer = setTimeout(() => {
+      this.goalRetryTimers.delete(sessionId)
+      if (this.disposed) return
+      const agent = this.ctx.agents?.get?.(sessionId)
+      if (agent) this.reconcileAgent(agent, 'goal-retry')
+    }, delay)
+    timer.unref?.()
+    this.goalRetryTimers.set(sessionId, timer)
+  }
+
   scheduleDeadline(sessionId) {
     this.clearDeadlineTimer(sessionId)
     const rec = this.records.get(sessionId)
@@ -872,6 +894,7 @@ class PersistentModeService {
     this.pendingObjectives.delete(sessionId)
     this.clearRestTimers(sessionId)
     this.clearDeadlineTimer(sessionId)
+    this.clearGoalRetry(sessionId, true)
     this.lastStops.set(sessionId, { reason, at: Date.now() })
     while (this.lastStops.size > 200) { const first = this.lastStops.keys().next().value; if (first === undefined) break; this.lastStops.delete(first) }
     this.queueSave()
@@ -897,6 +920,7 @@ class PersistentModeService {
     this.pendingObjectives.delete(sessionId)
     this.clearRestTimers(sessionId)
     this.clearDeadlineTimer(sessionId)
+    this.clearGoalRetry(sessionId, true)
     this.lastStops.set(sessionId, { reason: 'complete', at: Date.now() })
     while (this.lastStops.size > 200) {
       const first = this.lastStops.keys().next().value
@@ -1299,7 +1323,23 @@ class PersistentModeService {
       }
       return
     }
-    if (!goal || goal.id !== rec.goalId) { this.dropRecord(sessionId, 'goal-missing'); return }
+    if (!goal) {
+      // A startup read can happen before Goal storage is ready, or fail once.
+      // Keep the user's switch enabled and the old binding visible as stalled.
+      // Retry with bounded backoff until the Goal appears; the deadline remains
+      // the exit condition. Rechecking only at startup would miss a slow store.
+      this.scheduleDeadline(sessionId)
+      this.scheduleGoalRetry(sessionId)
+      return
+    }
+    this.clearGoalRetry(sessionId, true)
+    if (goal.id !== rec.goalId) {
+      // Goal storage now holds a different target (for example, it replaced
+      // the old one between two restore attempts). Attach to the live Goal
+      // rather than silently switching persistent mode off.
+      this.adoptGoalId(sessionId, rec, goal.id)
+      this.queueSave()
+    }
     if (goal.phase === 'complete') { this.releaseCompletedGoal(sessionId, rec); return }
     if (goal.phase === 'blocked') {
       if (rec.rest) { rec.rest = null; this.clearRestTimers(sessionId); this.queueSave() }
@@ -1768,6 +1808,8 @@ class PersistentModeService {
     if (this.disposed) return
     this.disposed = true
     for (const id of [...this.deadlineTimers.keys()]) this.clearDeadlineTimer(id)
+    for (const id of [...this.goalRetryTimers.keys()]) this.clearGoalRetry(id)
+    this.goalRetryBackoff.clear()
     for (const id of [...this.restTimers.keys()]) this.clearRestTimers(id)
     for (const id of [...this.pendingTimers.keys()]) this.clearPendingTimer(id)
     for (const off of this.unsubscribers.splice(0)) { try { off() } catch {} }

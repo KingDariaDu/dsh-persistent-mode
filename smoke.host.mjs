@@ -656,6 +656,34 @@ ok('a direct human reply resumes the blocked Goal instead of abandoning it')
 goals.block(blockedAgent, { id: blockedGoal.id, revision: goals.get(blockedAgent).revision }, blockReason)
 assert.equal(service.stateFor('s-blocked').phase, 'blocked')
 
+// ---- a transient missing Goal during restore must not disable persistent mode ----
+const restoreAgent = addAgent('s-restore-proof')
+const restoreGoal = goals.create(restoreAgent, { objective: '保持恢复韧性', maxGoalRounds: 8 })
+await service.setEnabled('s-restore-proof', true)
+await until(() => service.stateFor('s-restore-proof').phase === 'active', 'restore-proof Goal active')
+const savedRestoreGoal = goals.state.get('s-restore-proof')
+goals.state.delete('s-restore-proof') // For example, the Goal service is not ready during startup.
+service.reconcileAgent(restoreAgent, 'restore')
+state = service.stateFor('s-restore-proof')
+assert.equal(state.enabled, true, 'one unsuccessful Goal read must not turn persistent mode off')
+assert.equal(state.phase, 'stalled')
+assert.equal(state.goalId, restoreGoal.id)
+goals.state.set('s-restore-proof', savedRestoreGoal)
+// No manual retry: once readable, the scheduled recheck reattaches by itself.
+await until(() => service.stateFor('s-restore-proof').phase === 'active' && !service.goalRetryTimers.has('s-restore-proof'), 'automatic reattachment after Goal becomes readable', 2500)
+// A different Goal now occupying the session's single slot is adopted, not ignored.
+goals.state.delete('s-restore-proof')
+const replacement = goals.create(restoreAgent, { objective: '恢复后的新目标', maxGoalRounds: 8 })
+// create() emits goal/changed and is adopted already; rewind the binding to
+// model a replacement observed only by a later startup/retry reconciliation.
+service.records.get('s-restore-proof').goalId = restoreGoal.id
+service.reconcileAgent(restoreAgent, 'restore')
+state = service.stateFor('s-restore-proof')
+assert.equal(state.enabled, true)
+assert.equal(state.goalId, replacement.id)
+assert.equal(state.phase, 'active')
+ok('a missing Goal or external replacement stays enabled through restore and reattaches when available')
+
 // ---- persistence -----------------------------------------------------------
 await service.writeChain
 const saved = JSON.parse(readFileSync(join(process.env.DSH_HOME, 'persistent-mode', 'state.json'), 'utf8'))
@@ -689,13 +717,26 @@ writeFileSync(stateFile, JSON.stringify({ version: 1, sessions: {
   's-awaiting': { goalId: null, pending: null, rest: null, wake: null },
   's-completed': { goalId: finishedBeforeId, pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
   's-blocked': { goalId: blockedGoal.id, pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
+  's-stalled-boot': { goalId: 'goal-not-yet-readable', pending: null, rest: null, wake: null, startedAt: Date.now() - 1000, deadlineAt: Date.now() + 3600000 },
 } }, null, 2))
+addAgent('s-stalled-boot')
 const service2 = new PersistentModeService(ctx, { deadlineHours: 24, maxGoalRounds: 8, restPollSeconds: 0.05 })
 await service2.start()
 assert.equal(service2.stateFor('s4').phase, 'awaiting')
 assert.equal(service2.stateFor('s4').pending, 'Restored pending objective')
 assert.equal(service2.stateFor('s-awaiting').enabled, true)
 assert.equal(service2.stateFor('s-awaiting').phase, 'awaiting')
+assert.equal(service2.stateFor('s-stalled-boot').enabled, true)
+assert.equal(service2.stateFor('s-stalled-boot').phase, 'stalled')
+await sleep(950) // Past the first startup reconciliation timer (800 ms).
+assert.equal(service2.stateFor('s-stalled-boot').enabled, true, 'restore timer must not drop a record whose Goal is not readable yet')
+assert.equal(service2.stateFor('s-stalled-boot').phase, 'stalled')
+assert.equal(service2.goalRetryTimers.has('s-stalled-boot'), true, 'unreadable Goal retries without an extra event')
+service2.records.get('s-stalled-boot').deadlineAt = Date.now() - 1
+await service2.onDeadline('s-stalled-boot')
+assert.equal(service2.stateFor('s-stalled-boot').enabled, false, 'deadline still ends a stalled run')
+assert.equal(service2.stateFor('s-stalled-boot').lastStop.reason, 'deadline')
+assert.equal(service2.goalRetryTimers.has('s-stalled-boot'), false, 'deadline clears pending Goal retry')
 assert.equal(service2.stateFor('s-completed').enabled, true)
 assert.equal(service2.stateFor('s-completed').phase, 'awaiting', 'a persisted completed Goal reads as awaiting, not off')
 await until(() => service2.stateFor('s-completed').goalId === null, 'completed legacy record released after restart', 3000)
