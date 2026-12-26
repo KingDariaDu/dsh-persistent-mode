@@ -1,5 +1,7 @@
 # dsh-persistent-mode — official-style Persistent mode for DSH
 
+[License and third-party boundaries](THIRD_PARTY_NOTICES.md) · This page preserves the history of each iteration; the latest release is **v0.7.0**. For installation on another device, see [Install v0.7.0 from the public repository](#install-v070-from-the-public-repository).
+
 **0.7.0 puts DSH's native Agent Teams switch beside the lightning boost.** The full-width settings row is gone. A compact robot button now shares the 34×34 header slot with the bolt: neutral while off, a soft native-blue badge while on. No copy block, thumb, track, idle motion or extra click is added. Click or Space toggles it; saving fades the icon and serializes the other power controls; the action-specific title changes while the shared task-board and token-cost explanation stays available to assistive tech. Confirmation, inline failure, same-value retry and optional older-host behavior are unchanged. See [the compact robot control](docs/AGENT_TEAMS.md) for actual-browser captures and measurements.
 
 **0.6.9 (historical) put DSH's native Agent Teams switch inside the existing power card.** One full-width `role="switch"` row follows the reasoning slider: native Agents glyph, concise consequence hint, and a native-style 36×20 thumb. Off stays quiet; on uses the native blue accent family and adds a compact `Team` glyph before the composer chip's effort/Persistent label. Saving shows the effective native selection and serializes the other controls. Because DSH applies `team/mode` before flushing, a failed save keeps that selection and offers Retry for the same requested value; the error stays inline and survives closing/reopening the non-modal picker. Disabling after a model was used requires the native warning, now a viewport-blocking alertdialog that stays mounted until flush succeeds, traps focus, ignores shortcuts while saving, and retries the same off value after failure. Short viewports scroll the warning while keeping Cancel/Confirm fixed; dark destructive hover is tuned to 5.18:1. The capability follows DSH 0.4.0-alpha.1 and is optional on older hosts. UI renders, browser measurements, contract tests and the live-host limitation are documented under [Agent Teams in the power card](docs/AGENT_TEAMS.md).
@@ -93,7 +95,21 @@ Typography, resting geometry and colors remain the 0.3.2 fit, and the filled sta
 - Historical live check after the 0.3.2 rebuild verified the active dark card, circular ∞, violet gradient and star band using CUA after Ctrl+R; it is retained as separate evidence for that earlier pass.
 - The client and visual harness make no model calls, use no credentials and open no outbound connections. The host goal clarifier can make one auxiliary request through DSH's existing `ctx.llm` on the current session route; it stores no credential and opens no connection of its own. All visual comparisons and captures are local.
 
-## Install and notes
+## Install v0.7.0 from the public repository
+
+The plugin is tested with DSH `0.4.0-alpha.1` on Windows. A machine using it needs DSH and Node.js 20+ for the offline checks; this repository is not published on npm. Clone the release tag:
+
+```sh
+git clone --branch v0.7.0 --depth 1 https://github.com/KingDariaDu/dsh-persistent-mode.git
+```
+
+On the target device, install that checked-out folder as a DSH plugin bundle with the Plugin Manager (the same local-bundle flow used for the author's desktop profile). In a DSH session with plugin-management tools, call `plugin_manager` with `action: "install_bundle"`, `target: "<absolute checkout path>"` and `enabled: true`; it links the package into the selected profile and adds its bundle. Do not copy someone else's `.dsh` profile: it carries account and session data unrelated to this plugin.
+
+After installation, confirm the bundle and `persistent-mode` plugin row are enabled and applied. A client-only update normally needs a refresh; Host-side changes need a fresh DSH process, and manager state alone does not prove the running Host imported new code. For offline reproduction, run `node smoke.goal.mjs`, `node smoke.host.mjs`, `node smoke.client.mjs`, `node scripts/build-client.mjs`, and `git diff --exit-code -- client.js`. The smoke suites use local stubs and make no paid model calls. Model calls initiated by the active picker and its Goal clarifier still use the user's DSH route and normal billing.
+
+To stop using it, disable or remove the plugin/bundle through Plugin Manager; the repository contains no credentials and does not modify the DSH installation. See the historical notes below for evidence per version.
+
+### Historical install notes
 
 The bundle is installed and enabled in the desktop profile from this directory. Client-only updates need F5/Ctrl+R after the rebuilt linked client is served. The 0.5.1 client was verified live this way; its source is the linked directory itself. The 0.6.0 shared-driver client is installed from that same link and passed the controlled-browser checks, but its desktop DevTools re-probe was not performed in this pass. Host changes normally need a DSH restart or host reload. plugin_manager can report application:applied after only enabling an already loaded Host module; it does not by itself prove the new code is running. The 0.6.1 grounding analyzer loaded on the next full restart, without a live-provider confirmation. A full restart loaded 0.6.2 and restored the saved active Goal and switch. The 0.6.3 and 0.6.4 Host fixes are newer than the running Host and need the next full restart; their evidence is offline, including blocked, restore, timer, retry and deadline regressions. Anonymous root requests in this profile return 401 and unauthenticated artifact probes 404, so timing evidence comes from the delivered component/CSS in controlled Chromium plus the live DevTools trace, not from an HTTP download. The bundled smoke tests use the DSH runtime Node at DSH_HOME/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe.
 

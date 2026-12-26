@@ -2,6 +2,15 @@
   "name": "dsh-persistent-mode",
   "version": "0.7.0",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KingDariaDu/dsh-persistent-mode.git"
+  },
+  "homepage": "https://github.com/KingDariaDu/dsh-persistent-mode#readme",
+  "bugs": {
+    "url": "https://github.com/KingDariaDu/dsh-persistent-mode/issues"
+  },
   "type": "module",
   "scripts": {
     "build": "node scripts/build-client.mjs",
@@ -23,7 +32,9 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "smoke.*.mjs"
+    "smoke.*.mjs",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "dsh": {
     "bundle": {

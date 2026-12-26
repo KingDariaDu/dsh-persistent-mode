@@ -1,5 +1,7 @@
 # dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
 
+[许可证与第三方材料边界](../THIRD_PARTY_NOTICES.md) · 本文保留历次迭代记录；最新发布为 **v0.7.0**。在另一台设备上安装，见[从公开仓库安装 v0.7.0](#从公开仓库安装-v070)。
+
 **0.7.0 把 DSH 原生 Agent Teams 开关移到闪电加强键旁边。** 整行设置区已移除；紧凑的机器人图标按钮与闪电共用标题栏的 34×34 位置：关闭中性，开启用柔和的主题蓝徽标强调。没有额外文案块、拖柄、轨道、待机动画或点击步骤。点击或空格切换；保存中图标淡出，其他电源操作串行锁定；悬停标题只说明下一步动作，共享任务板与 token 开销的完整说明仍保留给读屏。确认警告、内联错误、重试同一目标值及旧宿主的可选行为保持不变。实际浏览器截图与测量见[紧凑的机器人开关](AGENT_TEAMS.zh.md)。
 
 **0.6.9（历史）把 DSH 原生的 Agent Teams 开关融入现有电源卡。** 强度滑杆后多了一整行 `role="switch"`：原生 Agents 图标、简短后果说明和原生样式的 36×20 拖柄。关闭时安静中性，开启时用原生蓝色强调，并在折叠芯片的强度/Persistent 标签前显示紧凑的 Team 标记。保存中显示实际已生效的原生选择，其他电源操作串行锁定。由于 DSH 在落盘前已写入 team/mode，落盘失败不会假装回滚，而是在行下保留错误并用「重试」重复同一个目标值；可以收起非模态选择器，之后打开仍能看到错误。对话用过模型后关闭 Team 需要原生警告：现在是覆盖背景的 alertdialog，直到 flush 成功才关闭，焦点被限制在两个决定中，保存中忽略快捷键；失败后重试仍发送同一个关闭值。矮视口让警告区可滚动而取消/确认始终固定；暗色危险悬停对比度调为 5.18:1。能力对齐 DSH 0.4.0-alpha.1，旧宿主可缺省。界面、浏览器测量、合约测试及实机未验收边界见[电源卡里的 Agent Teams](AGENT_TEAMS.zh.md)。
@@ -95,7 +97,21 @@
 - 0.3.2 那一轮曾在 Ctrl+R 后验证实际激活的深色 Persistent 卡、正圆 ∞、紫罗兰渐变与星流，作为前一版的独立历史证据保留。
 - 客户端与视觉对照在本地运行，不发模型请求。Host 目标分析会在可用时经 DSH 当前会话路由增加一次辅助模型调用，计入渠道正常用量并受可用性/限流影响；失败或有真实歧义则展示原因/问题、不创建 Goal、不回退原文。插件不新增凭据或外网客户端；离线测试仅用 fake LLM。plugin_manager 的 `application:"applied"` 不证明运行中的 Host 已导入新模块；0.6.1 随后由完整重启加载，新分析尚无真实 provider 确认；一次完整重启已加载 0.6.2 并恢复保存的 active Goal 与开关。0.6.3 阻塞保留修复与 0.6.4 恢复韧性修复都比当前进程新，需下一次完整重启；证据为离线测试及阻塞、恢复、启动定时器与期限回归。
 
-## 安装与边界
+## 从公开仓库安装 v0.7.0
+
+插件已在 Windows 的 DSH `0.4.0-alpha.1` 上实测；离线检查另需 Node.js 20+。它未发布到 npm。先取得独立发布的标签：
+
+```sh
+git clone --branch v0.7.0 --depth 1 https://github.com/KingDariaDu/dsh-persistent-mode.git
+```
+
+在目标设备上用 DSH 的插件管理器把这个检出目录安装为插件包／bundle，流程与作者桌面 profile 的本地链接安装相同。有插件管理工具的 DSH 会话可调用 `plugin_manager`：`action: "install_bundle"`、`target: "<检出的绝对路径>"`、`enabled: true`；它会把包链接进所选 profile 并加入 bundle 列表。不要整份复制他人的 `.dsh` profile，其中有与本插件无关的账号与会话。
+
+安装后确认 bundle 和 `persistent-mode` 插件行状态为已启用并 applied。只改客户端通常刷新即可；Host 侧改动需重新启动 DSH。管理器显示 applied 不等于当前运行中的 Host 已加载新代码。离线复现可运行 `node smoke.goal.mjs`、`node smoke.host.mjs`、`node smoke.client.mjs`、`node scripts/build-client.mjs` 和 `git diff --exit-code -- client.js`。这些 smoke 只使用本地替身，不调用付费模型；正常使用插件时，Goal 分析仍通过当前 DSH 模型路由，按原服务计费。
+
+停用或移除时可经插件管理器关闭／卸下对应 bundle。仓库不保存凭据，也不修改 DSH 安装目录。以下为历史安装与边界记录。
+
+### 历史安装与边界
 
 本目录已用 plugin_manager 链接安装并启用。只改客户端时，重建成品后 F5/Ctrl+R 即可；0.5.1 客户端已经这样实机验证，源码就是链接目录本身。0.6.0 共享驱动客户端也已安装到这个链接并通过受控浏览器验证，但这轮没有重新做桌面 DevTools 实机复核。Host 修改必须完整重启 DSH 才会加载；plugin_manager 的 `application:"applied"` 不证明运行中的 Host 已导入新模块。0.6.1 校验随后由用户重启加载，未做真实 provider 确认；一次完整重启已加载 0.6.2 并恢复保存的 active Goal 与开关。0.6.3 的阻塞保留补丁与 0.6.4 恢复韧性补丁比当前进程新，仍需下一次完整重启，已有离线回归与阻塞、恢复、重试、启动定时器及期限边界验证。桌面 host 对匿名根请求返回 401、对未认证的交付物探测返回 404，所以过程证据来自受控 Chromium 运行交付组件/CSS，加上本机 DevTools 轨迹，不来自 HTTP 下载。smoke 使用 DSH runtime 的 Node：DSH_HOME/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node.exe。
 
