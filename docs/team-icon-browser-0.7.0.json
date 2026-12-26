@@ -1,0 +1,1331 @@
+{
+  "reports": [
+    {
+      "label": "light-off-on-off",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(108, 110, 120)",
+        "background": "rgba(0, 0, 0, 0)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "false",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "开启智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "off",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    },
+    {
+      "label": "light-off-on-pending",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.106)",
+        "opacity": "0.48",
+        "radius": "50%",
+        "cursor": "default",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": "true",
+        "disabled": true,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "",
+      "disableds": [
+        "dsh-pw-bolt",
+        "dsh-pw-team",
+        "dsh-pw-reset",
+        "dsh-pw-modelbtn",
+        "dsh-pw-inf"
+      ]
+    },
+    {
+      "label": "light-off-on-on",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.16)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-team",
+      "disableds": []
+    },
+    {
+      "label": "light-off-on-hover",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.16)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-team",
+      "disableds": []
+    },
+    {
+      "label": "dark-on-rest",
+      "theme": "dark",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(134, 181, 255)",
+        "background": "rgba(122, 170, 255, 0.145)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(220, 220, 224)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    },
+    {
+      "label": "dark-on-hover",
+      "theme": "dark",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(134, 181, 255)",
+        "background": "rgba(122, 170, 255, 0.2)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(220, 220, 224)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    },
+    {
+      "label": "dark-confirm",
+      "role": "alertdialog",
+      "modal": "true",
+      "focus": "dsh-pw-team-confirm-btn is-cancel",
+      "confirmTitle": "确认关闭智能体团队协作？",
+      "calls": 0
+    },
+    {
+      "label": "ultra-on",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 25,
+        "y": 67,
+        "w": 36,
+        "h": 36,
+        "right": 61,
+        "bottom": 103
+      },
+      "team": {
+        "x": 63,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 97,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.106)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(143, 86, 242)",
+        "background": "rgba(139, 92, 246, 0.16)",
+        "boxShadow": "rgba(139, 92, 246, 0.3) 0px 0px 20px 0px",
+        "width": "36px",
+        "height": "36px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nUltra\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    },
+    {
+      "label": "persistent-active",
+      "theme": "dark",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 260,
+        "right": 520,
+        "bottom": 302
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": {
+        "x": 32,
+        "y": 230,
+        "w": 464,
+        "h": 44,
+        "right": 496,
+        "bottom": 274
+      },
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(134, 181, 255)",
+        "background": "rgba(122, 170, 255, 0.145)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(220, 220, 224)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    },
+    {
+      "label": "error-failed",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 222,
+        "right": 520,
+        "bottom": 264
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": {
+        "x": 32,
+        "y": 217,
+        "w": 464,
+        "h": 19,
+        "right": 496,
+        "bottom": 236
+      },
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(23, 23, 23)",
+        "background": "rgba(0, 0, 0, 0.055)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "false",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "开启智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "off",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": "无法确认智能体团队协作设置已保存，请重试：Write denied\n重试",
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-team",
+      "disableds": []
+    },
+    {
+      "label": "error-retried",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        1440,
+        1000
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 512,
+        "h": 196,
+        "right": 520,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 471,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 499,
+        "bottom": 99
+      },
+      "title": {
+        "x": 263.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 264.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 464,
+        "h": 48,
+        "right": 496,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.106)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 263.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 264.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 1440,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-team",
+      "disableds": []
+    },
+    {
+      "label": "narrow-on",
+      "theme": "light",
+      "lang": "zh",
+      "viewport": [
+        360,
+        800
+      ],
+      "dpr": 2,
+      "card": {
+        "x": 8,
+        "y": 42,
+        "w": 344,
+        "h": 196,
+        "right": 352,
+        "bottom": 238
+      },
+      "bolt": {
+        "x": 30,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 64,
+        "bottom": 102
+      },
+      "team": {
+        "x": 66,
+        "y": 68,
+        "w": 34,
+        "h": 34,
+        "right": 100,
+        "bottom": 102
+      },
+      "reset": {
+        "x": 303,
+        "y": 71,
+        "w": 28,
+        "h": 28,
+        "right": 331,
+        "bottom": 99
+      },
+      "title": {
+        "x": 179.5,
+        "y": 70,
+        "w": 1,
+        "h": 30,
+        "right": 180.5,
+        "bottom": 100
+      },
+      "row": {
+        "x": 32,
+        "y": 162,
+        "w": 296,
+        "h": 48,
+        "right": 328,
+        "bottom": 210
+      },
+      "footer": null,
+      "error": null,
+      "headerOrder": true,
+      "overlaps": {
+        "boltTeam": false,
+        "teamTitle": false,
+        "teamReset": false,
+        "titleReset": false,
+        "titleBolt": false
+      },
+      "teamStyle": {
+        "color": "rgb(52, 115, 230)",
+        "background": "rgba(52, 115, 230, 0.106)",
+        "opacity": "1",
+        "radius": "50%",
+        "cursor": "pointer",
+        "outline": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "boltStyle": {
+        "color": "rgb(6, 4, 3)",
+        "background": "rgba(0, 0, 0, 0)",
+        "boxShadow": "none",
+        "width": "34px",
+        "height": "34px"
+      },
+      "state": {
+        "role": "switch",
+        "checked": "true",
+        "label": "开启智能体团队协作",
+        "described": "dsh-pw-team-hint",
+        "title": "关闭智能体团队协作",
+        "busy": null,
+        "disabled": false,
+        "data": "on",
+        "text": "",
+        "children": 1,
+        "svg": true
+      },
+      "hint": {
+        "text": "共享任务板协作 · token 开销更高",
+        "rect": {
+          "x": 179.5,
+          "y": 84.5,
+          "w": 1,
+          "h": 1,
+          "right": 180.5,
+          "bottom": 85.5
+        }
+      },
+      "titleText": "Low\nMedium\nHigh\nExtra High\nMax\nPersistent",
+      "errorText": null,
+      "teamRows": 0,
+      "oldSwitch": 0,
+      "bodyWidth": 360,
+      "visibleTeamCopy": true,
+      "focus": "dsh-pw-card",
+      "disableds": []
+    }
+  ],
+  "focusPending": {
+    "tag": "BODY",
+    "cls": "",
+    "busy": "true",
+    "checked": "true"
+  },
+  "focusAfter": {
+    "tag": "BUTTON",
+    "cls": "dsh-pw-team",
+    "busy": null,
+    "checked": "true"
+  }
+}

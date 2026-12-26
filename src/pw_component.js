@@ -23,6 +23,7 @@
         'power.noReasoning': '此模型没有可调推理强度',
         'power.mode.waitReason': '等待原因：{reason}',
         'power.team.label': '开启智能体团队协作',
+        'power.team.labelDisable': '关闭智能体团队协作',
         'power.team.trigger': 'Team',
         'power.team.ariaSuffix': ' · Team 已开启',
         'power.team.hint': '共享任务板协作 · token 开销更高',
@@ -59,6 +60,7 @@
         'power.noReasoning': 'This model has no adjustable reasoning effort',
         'power.mode.waitReason': 'Reason: {reason}',
         'power.team.label': 'Enable agent teamwork',
+        'power.team.labelDisable': 'Turn off agent teamwork',
         'power.team.trigger': 'Team',
         'power.team.ariaSuffix': ' · Team on',
         'power.team.hint': 'Shared task board · higher token costs',
@@ -1001,25 +1003,23 @@
         ) : null
 
         const teamErrorText = teamFailure ? t('power.team.failed', { message: teamFailure }) : ''
-        const teamBlock = teamVisible ? h('div', { className: 'dsh-pw-team-block', 'data-dsh-agent-team-block': 'true' },
-          h('button', {
-            ref: teamToggleRef, type: 'button', className: 'dsh-pw-team', role: 'switch',
-            'aria-checked': teamEnabled ? 'true' : 'false', 'aria-label': t('power.team.label'),
-            'aria-describedby': 'dsh-pw-team-hint', 'aria-busy': teamPending ? 'true' : undefined,
-            title: t('power.team.description'), 'data-dsh-agent-team': 'true', disabled: teamLocked,
-            onClick: function (event) { toggleTeam(event) },
-          },
-            h('span', { className: 'dsh-pw-team-icon', 'aria-hidden': 'true' }, h(PowerAgentsIcon)),
-            h('span', { className: 'dsh-pw-team-copy' },
-              h('span', { className: 'dsh-pw-team-label' }, t('power.team.label')),
-              h('span', { id: 'dsh-pw-team-hint', className: 'dsh-pw-team-hint' }, t('power.team.hint'))
-            ),
-            h('span', { className: 'dsh-pw-team-switch', 'aria-hidden': 'true' }, h('span', { className: 'dsh-pw-team-thumb' }))
-          ),
-          teamErrorText ? h('div', { className: 'dsh-pw-team-error', role: 'alert', title: teamErrorText },
-            h('span', { className: 'dsh-pw-team-error-text' }, teamErrorText),
-            teamRetryAction !== null ? h('button', { ref: teamRetryRef, type: 'button', className: 'dsh-pw-team-retry', disabled: teamPending, onClick: retryTeamMode }, t('power.team.retry')) : null
-          ) : null
+        // A peer to the boost bolt, not a settings row: the robot is a real
+        // on/off switch, so its blue badge and aria-checked state match, while a
+        // click anywhere on its 34px icon target toggles directly.
+        const teamToggle = teamVisible ? h('button', {
+          ref: teamToggleRef, type: 'button', className: 'dsh-pw-team', role: 'switch',
+          'aria-checked': teamEnabled ? 'true' : 'false', 'aria-label': t('power.team.label'),
+          'aria-describedby': 'dsh-pw-team-hint', 'aria-busy': teamPending ? 'true' : undefined,
+          title: t(teamEnabled ? 'power.team.labelDisable' : 'power.team.label'),
+          'data-dsh-agent-team': teamEnabled ? 'on' : 'off', disabled: teamLocked,
+          onClick: function (event) { toggleTeam(event) },
+        }, h(PowerAgentsIcon)) : null
+        // Keep the native cost tradeoff available to assistive descriptions
+        // without spending a second row of visible copy on it.
+        const teamHint = teamVisible ? h('span', { id: 'dsh-pw-team-hint', className: 'dsh-pw-team-hint' }, t('power.team.hint')) : null
+        const teamError = teamVisible && teamErrorText ? h('div', { className: 'dsh-pw-team-error', role: 'alert', title: teamErrorText },
+          h('span', { className: 'dsh-pw-team-error-text' }, teamErrorText),
+          teamRetryAction !== null ? h('button', { ref: teamRetryRef, type: 'button', className: 'dsh-pw-team-retry', disabled: teamPending, onClick: retryTeamMode }, t('power.team.retry')) : null
         ) : null
         const teamConfirmation = showingTeamConfirmation ? h('div', { key: 'view-team-confirm', className: 'dsh-pw-team-confirm', 'data-dsh-team-confirm': 'true' },
           h('div', { className: 'dsh-pw-team-confirm-scroll' },
@@ -1098,6 +1098,8 @@
                 disabled: effortLocked || !hasSlider,
                 onClick: function () { void commitChoice(options.length - 1) },
               }, h(PowerBoltIcon)),
+              teamToggle,
+              teamHint,
               h('div', { className: 'dsh-pw-title', role: 'heading', 'aria-level': 2, 'aria-label': displayTitle },
                 h('span', { className: 'dsh-pw-title-idle', 'aria-hidden': persistent ? 'true' : undefined }, titleOptions),
                 h('span', { className: 'dsh-pw-title-persistent', 'aria-hidden': persistent ? undefined : 'true' }, 'Persistent')
@@ -1111,7 +1113,7 @@
             h('div', { className: 'dsh-pw-sub' + (showPersistentNotice ? ' is-warning' : '') }, subContent)
           ),
           row,
-          teamBlock,
+          teamError,
           (persistent && !hasSlider) ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter' }, t('power.noReasoning')) : null,
           failure ? h('div', { className: 'dsh-pw-error dsh-pw-soft-enter', role: 'alert' }, failure) : null
           ),

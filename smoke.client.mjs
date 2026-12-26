@@ -865,7 +865,7 @@ assert.ok(text(byClass(errorTree, 'dsh-pw-mode-phase')[0]).includes('进行中')
 documentStub.activeElement = null
 errorView.dispose()
 
-// Agent Teams: one native setting, one integrated row. The optional projection is
+// Agent Teams: one native setting, one header icon switch. The optional projection is
 // read without making it a hard dependency, and all mutations go through the
 // plugin's optional remote-agentTeams bridge rather than a second local store.
 function teamFixture(sid, opts = {}) {
@@ -898,10 +898,12 @@ function teamFixture(sid, opts = {}) {
 assert.equal(typeof input.pwTeamSetEnabled, 'function', 'the optional remote:agentTeams service is injected into the custom model seat')
 for (const marker of [
   '.dsh-pw-chip-team,.dsh-pw-chip-team.dsh-pw-text-enter{display:inline-flex;align-items:center;gap:3px;',
-  '.dsh-pw-team[aria-checked="true"] .dsh-pw-team-thumb{transform:translateX(16px)}',
-  '.dsh-pw-team[aria-checked="true"]{border-color:var(--pw-team-border);background:var(--pw-team-soft)}',
-  '.dsh-pw-team:focus-visible{box-shadow:0 0 0 2px var(--pw-surface),0 0 0 4px var(--pw-focus)}',
-  '.dsh-pw-team:disabled .dsh-pw-team-icon,.dsh-pw-team:disabled .dsh-pw-team-switch{opacity:.5}',
+  '.dsh-pw-team{position:absolute;left:34px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;',
+  '.dsh-pw-team[aria-checked="true"]{background:var(--pw-team-soft);color:var(--pw-team-accent)}',
+  '.dsh-pw-team[aria-checked="true"]:hover:not(:disabled){background:var(--pw-team-soft-hover);color:var(--pw-team-accent)}',
+  '.dsh-pw-team:focus-visible{box-shadow:0 0 0 2px var(--pw-focus)}',
+  '.dsh-pw-team:disabled{cursor:default;opacity:.48}',
+  '.dsh-pw-team-hint{position:absolute;width:1px;height:1px;',
   '.dsh-pw-team-error{display:flex;align-items:flex-start;justify-content:space-between;',
   '.dsh-pw-card--team-confirm{display:flex;flex-direction:column;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:0;overflow:hidden}',
   '.dsh-pw-team-confirm-scroll{display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;padding:24px 24px 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}',
@@ -911,9 +913,12 @@ for (const marker of [
   '.dsh-pw-team-confirm-warning{margin:11px 0 0;',
   '.dsh-pw-team-confirm-btn.is-danger{',
   '--pw-team-danger-hover:#c13d51;',
-  '.dsh-pw-team-thumb{transition:transform .2s cubic-bezier(.22,.8,.28,1)}',
+  '.dsh-pw-card[data-tier="ultra"]:not([data-persistent="true"]) .dsh-pw-team{left:31px}',
 ]) assert.ok(styleNode.textContent.includes(marker), 'Agent Teams styling: ' + marker)
-assert.ok(styleNode.textContent.includes('body[data-ds-dark-theme] .dsh-pw-card{--pw-team-accent:#7aaaff;'), 'the team control has dark-theme tokens')
+assert.ok(styleNode.textContent.includes('body[data-ds-dark-theme] .dsh-pw-card{--pw-team-accent:#86b5ff;--pw-team-idle:#b0b2bd;'), 'the team control has dark-theme tokens')
+assert.ok(!/\.dsh-pw-team-(?:block|copy|label|icon|switch|thumb)\b/.test(styleNode.textContent), 'the old settings-row geometry and thumb styles are gone')
+assert.ok(!/\.dsh-pw-team-(?:block|copy|label|icon|switch|thumb)\b/.test(source), 'the delivered client contains no leftover row markup')
+assert.ok(dictionaries.zh['power.team.labelDisable'] === '关闭智能体团队协作' && dictionaries.en['power.team.labelDisable'] === 'Turn off agent teamwork', 'hover titles state the next action in both languages')
 assert.ok(dictionaries.zh['power.team.disable.warning'].includes('缓存复用') && dictionaries.en['power.team.disable.warning'].includes('cache reuse'), 'the disable warning keeps the native cost and cache meaning in both languages')
 
 const legacyTeam = teamFixture('s-team-legacy', { noProjection: true })
@@ -940,18 +945,24 @@ assert.equal(teamRow.props.role, 'switch')
 assert.equal(teamRow.props['aria-checked'], 'false')
 assert.equal(teamRow.props['aria-label'], '开启智能体团队协作')
 assert.equal(teamRow.props.disabled, false)
-assert.equal(teamRow.props.title, dictionaries.zh['power.team.description'], 'the full native explanation, including its benefit, is available on hover')
+assert.equal(teamRow.props.title, '开启智能体团队协作', 'off hover title states the action concisely')
+assert.equal(teamRow.props['data-dsh-agent-team'], 'off')
 assert.equal(teamRow.props['aria-describedby'], 'dsh-pw-team-hint')
-assert.equal(byClass(teamTree, 'dsh-pw-team-hint')[0].props.id, 'dsh-pw-team-hint')
-assert.equal(text(byClass(teamTree, 'dsh-pw-team-hint')[0]), '共享任务板协作 · token 开销更高')
-assert.ok(text(teamRow).includes('开启智能体团队协作') && text(teamRow).includes('token 开销更高'))
-assert.equal(byClass(teamRow, 'dsh-pw-team-icon').length, 1)
-assert.equal(byClass(teamRow, 'dsh-pw-team-icon')[0].props['aria-hidden'], 'true')
-assert.equal(byClass(teamRow, 'dsh-pw-team-switch').length, 1)
-assert.equal(byClass(teamRow, 'dsh-pw-team-switch')[0].props['aria-hidden'], 'true', 'thumb position is decorative because role=switch carries the state')
-assert.equal(byClass(teamRow, 'dsh-pw-team-thumb').length, 1)
+const teamHint = byClass(teamTree, 'dsh-pw-team-hint')[0]
+assert.equal(teamHint.props.id, 'dsh-pw-team-hint')
+assert.equal(text(teamHint), '共享任务板协作 · token 开销更高', 'the native cost cue stays in the accessible description, not on the face of the card')
+assert.equal(text(teamRow), '', 'the robot is an icon-only action with no repeated row copy')
+const teamIcon = byClass(teamTree, 'dsh-pw-team')[0] && flatten(teamRow).find((node) => node.type === 'svg')
+assert.ok(teamIcon, 'the switch renders an inline robot icon')
+assert.equal(teamIcon.props['aria-hidden'], 'true')
+assert.equal(teamIcon.props.width, 16, 'the product Agents glyph is reused, not replaced by an unrelated emoji')
+assert.equal(byClass(teamRow, 'dsh-pw-team-switch').length, 0, 'no nested thumb or track competes with the compact state badge')
 const flatOrder = flatten(teamTree)
-assert.ok(flatOrder.indexOf(teamRow) > flatOrder.indexOf(byClass(teamTree, 'dsh-pw-row')[0]), 'the team row follows the reasoning slider')
+const titleRow = byClass(teamTree, 'dsh-pw-title-row')[0]
+assert.deepEqual(titleRow.props.children.map((node) => node && node.props && (node.props.className || node.props.role || 'title')), ['dsh-pw-bolt', 'dsh-pw-team', 'dsh-pw-team-hint', 'dsh-pw-title', 'dsh-pw-reset'], 'robot sits immediately after the boost bolt, before the centered title')
+assert.ok(flatOrder.indexOf(teamRow) < flatOrder.indexOf(byClass(teamTree, 'dsh-pw-title')[0]), 'the team switch lives in the title row, not below the slider')
+assert.equal(byClass(teamTree, 'dsh-pw-team-block').length, 0, 'no second row is rendered')
+assert.equal(byClass(teamTree, 'dsh-pw-team-error').length, 0)
 assert.equal(byClass(teamTree, 'dsh-pw-mode').length, 0, 'off state has no persistent footer noise')
 maybePreview('team-off', teamTree)
 
@@ -977,6 +988,8 @@ teamRow = byClass(teamBusyTree, 'dsh-pw-team')[0]
 assert.equal(teamRow.props.disabled, true, 'the switch cannot send a duplicate request while busy')
 assert.equal(teamRow.props['aria-busy'], 'true')
 assert.equal(teamRow.props['aria-checked'], 'true', 'the native effective selection is shown immediately while its save is still pending')
+assert.equal(teamRow.props.title, '关闭智能体团队协作', 'the hover title flips with the effective state')
+assert.equal(teamRow.props['data-dsh-agent-team'], 'on')
 assert.equal(byClass(teamBusyTree, 'dsh-pw-track')[0].props['aria-disabled'], 'true', 'team saving serializes effort adjustments')
 assert.equal(byClass(teamBusyTree, 'dsh-pw-track')[0].props.tabIndex, -1)
 assert.equal(byClass(teamBusyTree, 'dsh-pw-reset')[0].props.disabled, true)
