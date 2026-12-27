@@ -1,6 +1,8 @@
 # dsh-persistent-mode — DSH 里的官方样式 Persistent 模式
 
-[许可证与第三方材料边界](../THIRD_PARTY_NOTICES.md) · 本文保留历次迭代记录；最新发布为 **v0.7.0**。在另一台设备上安装，见[从公开仓库安装 v0.7.0](#从公开仓库安装-v070)。
+[许可证与第三方材料边界](../THIRD_PARTY_NOTICES.md) · 本文保留历次迭代记录；最新发布为 **v0.8.0**。在另一台设备上安装，见[从公开仓库安装 v0.8.0](#从公开仓库安装-v080)。
+
+**0.8.0 验证 DSH `0.4.0-rc.1` 兼容性，不改变运行时或视觉行为。** 在隔离 profile 中安装官方 RC1 npm 包，并通过其 CLI Host 与真实无头 Edge 页面实际验收：插件加载、`/persistent-mode/api` 状态与开关、Goal 梳理与原生 Goal 创建、自动续轮、`persistent_rest` 定时唤醒、原生模型强度选择、Agent Teams 开关和等待目标页脚均正常。alpha.1 → RC1 的 API 对比显示核心包的改动主要是消息映射类型迁移，没有移除插件依赖的服务；此前缺口是已验证支持范围，不是已复现的运行时故障。精确安装路径、命令、证据与未验证边界见 [DSH 0.4.0 RC1 兼容性报告](RC1_COMPATIBILITY.zh.md)。本仓库发布没有改动原桌面安装。
 
 **0.7.0 把 DSH 原生 Agent Teams 开关移到闪电加强键旁边。** 整行设置区已移除；紧凑的机器人图标按钮与闪电共用标题栏的 34×34 位置：关闭中性，开启用柔和的主题蓝徽标强调。没有额外文案块、拖柄、轨道、待机动画或点击步骤。点击或空格切换；保存中图标淡出，其他电源操作串行锁定；悬停标题只说明下一步动作，共享任务板与 token 开销的完整说明仍保留给读屏。确认警告、内联错误、重试同一目标值及旧宿主的可选行为保持不变。实际浏览器截图与测量见[紧凑的机器人开关](AGENT_TEAMS.zh.md)。
 
@@ -84,6 +86,7 @@
 
 ## 验证
 
+- **0.8.0 DSH `0.4.0-rc.1` 验收。** `node --check index.js`、`node --check client.js`、三组离线 smoke（GOAL 9 组、HOST 39 组、CLIENT）、可重建构建与 `git diff --exit-code -- client.js` 全通过；可选 `npm run test:rc1` 对实际安装的 RC1 包检查 21 项导出服务／客户端合约。隔离实机验证只使用本地 mock OpenAI 兼容端点与无头 Edge，未使用桌面运行实例或付费 provider。详细 API 对比、请求证据、截图与未验证边界见 [RC1 报告](RC1_COMPATIBILITY.zh.md)。
 - **0.6.8 交互加固。** 一次独立只读复查发现 0.6.7 页脚的五个缺口，现在各有回归与修复：等待中的 Pause/Resume 切换和失败后能恢复键盘焦点；错误全文换行，且在 `title` 保留原消息；416px 视口断点对应 400px 卡宽；awaiting 不再带空期限；健康轮询清掉过期 alert。`npm test`（9 组 goal、39 组 host、client smoke）、两条 `node --check` 与可重建构建均退出 0。重建客户端为 235089 字符 / 236803 字节，SHA-256 `ce89a658a2ddcd6dd656b2295e199765388f327fb9d36ef67d4bd3ac7f490139`。新 smoke 在 c3ec606 首个新标记处失败。受控 Edge/Chromium React harness 真实挂载成品模块并 mock 响应，确认了 busy 时 Chromium 确实丢焦点、同节点恢复、错误三行完整显示、轮询恢复及退出交还焦点；尺寸见[单面版页脚](MODE_FOOTER.zh.md)。这不是在实时 DSH 上再次点击操作，未触碰 active Goal。
 - **0.6.7 单面版界面验收。** `node --check index.js`、`node --check client.js`、GOAL SMOKE（9 组）、HOST SMOKE（39 组）与 CLIENT SMOKE 全通过。页脚回归覆盖六个阶段、不重复目标、卡片关闭/Persistent 关闭/模型列表时不显示、busy 禁用、精确 action 请求、错误/alert/重试、退出卸载与清理。受控 Edge 渲染覆盖明暗主题及 1440 到 360 CSS px 的宽度；实机 CUA 确认输入框上方只有原生 Goal 与 Timeline、展开后恰一个整合页脚，Escape 后关闭且未改 active Goal。截图、实测尺寸与实机按钮未点击的边界见[单面版页脚](MODE_FOOTER.zh.md)。
 - `node --check index.js` 与 `node --check client.js` 通过最终 0.6.7 构建。Client 由组件、基础 CSS 与 pw_motion CSS 重建；Host 行为保持原样。
@@ -97,17 +100,17 @@
 - 0.3.2 那一轮曾在 Ctrl+R 后验证实际激活的深色 Persistent 卡、正圆 ∞、紫罗兰渐变与星流，作为前一版的独立历史证据保留。
 - 客户端与视觉对照在本地运行，不发模型请求。Host 目标分析会在可用时经 DSH 当前会话路由增加一次辅助模型调用，计入渠道正常用量并受可用性/限流影响；失败或有真实歧义则展示原因/问题、不创建 Goal、不回退原文。插件不新增凭据或外网客户端；离线测试仅用 fake LLM。plugin_manager 的 `application:"applied"` 不证明运行中的 Host 已导入新模块；0.6.1 随后由完整重启加载，新分析尚无真实 provider 确认；一次完整重启已加载 0.6.2 并恢复保存的 active Goal 与开关。0.6.3 阻塞保留修复与 0.6.4 恢复韧性修复都比当前进程新，需下一次完整重启；证据为离线测试及阻塞、恢复、启动定时器与期限回归。
 
-## 从公开仓库安装 v0.7.0
+## 从公开仓库安装 v0.8.0
 
-插件已在 Windows 的 DSH `0.4.0-alpha.1` 上实测；离线检查另需 Node.js 20+。它未发布到 npm。先取得独立发布的标签：
+插件已在 Windows 通过隔离 npm CLI 安装验证 DSH `0.4.0-rc.1` 兼容性，精确范围见 [RC1 报告](RC1_COMPATIBILITY.zh.md)；离线检查另需 Node.js 20+。它未发布到 npm。先取得独立发布的标签：
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/KingDariaDu/dsh-persistent-mode.git
+git clone --branch v0.8.0 --depth 1 https://github.com/KingDariaDu/dsh-persistent-mode.git
 ```
 
 在目标设备上用 DSH 的插件管理器把这个检出目录安装为插件包／bundle，流程与作者桌面 profile 的本地链接安装相同。有插件管理工具的 DSH 会话可调用 `plugin_manager`：`action: "install_bundle"`、`target: "<检出的绝对路径>"`、`enabled: true`；它会把包链接进所选 profile 并加入 bundle 列表。不要整份复制他人的 `.dsh` profile，其中有与本插件无关的账号与会话。
 
-安装后确认 bundle 和 `persistent-mode` 插件行状态为已启用并 applied。只改客户端通常刷新即可；Host 侧改动需重新启动 DSH。管理器显示 applied 不等于当前运行中的 Host 已加载新代码。离线复现可运行 `node smoke.goal.mjs`、`node smoke.host.mjs`、`node smoke.client.mjs`、`node scripts/build-client.mjs` 和 `git diff --exit-code -- client.js`。这些 smoke 只使用本地替身，不调用付费模型；正常使用插件时，Goal 分析仍通过当前 DSH 模型路由，按原服务计费。
+安装后确认 bundle 和 `persistent-mode` 插件行状态为已启用并 applied。只改客户端通常刷新即可；Host 侧改动需重新启动 DSH。管理器显示 applied 不等于当前运行中的 Host 已加载新代码。离线复现可运行 `node smoke.goal.mjs`、`node smoke.host.mjs`、`node smoke.client.mjs`、`node scripts/build-client.mjs` 和 `git diff --exit-code -- client.js`。这些 smoke 只使用本地替身，不调用付费模型。若本机有隔离的 RC1 安装，可把 `DSH_RC1_ROOT` 设为其 npm 前缀（或其中的 `node_modules/@deepseek-ai/dsh` 目录），再运行 `npm run test:rc1` 执行真实包合约检查；CI 不下载 DSH，因此它是可选步骤。正常使用插件时，Goal 分析仍通过当前 DSH 模型路由，按原服务计费。
 
 停用或移除时可经插件管理器关闭／卸下对应 bundle。仓库不保存凭据，也不修改 DSH 安装目录。以下为历史安装与边界记录。
 

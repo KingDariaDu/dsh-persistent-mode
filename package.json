@@ -1,6 +1,6 @@
 {
   "name": "dsh-persistent-mode",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "license": "MIT",
   "repository": {
@@ -14,7 +14,8 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "test": "node smoke.goal.mjs && node smoke.host.mjs && node smoke.client.mjs"
+    "test": "node smoke.goal.mjs && node smoke.host.mjs && node smoke.client.mjs",
+    "test:rc1": "node smoke.rc1.mjs"
   },
   "description": "Official-style Persistent picker for DSH: a rounded composer card with real reasoning efforts, infinity beside the track, violet star stream and nuanced whole-picker motion, fused with native Goal rounds and clarified persistent objectives.",
   "exports": {
